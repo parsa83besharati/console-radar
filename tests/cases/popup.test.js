@@ -1,0 +1,41 @@
+(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const out = [];
+  const t = (cond, m) => out.push((cond ? 'ok ' : 'FAIL ') + m);
+  try {
+    let i = 0;
+    for (; i < 60; i++) { if (document.querySelector('#list .cs-row')) break; await sleep(200); }
+    const rows = () => [...document.querySelectorAll('#list .cs-row')];
+    t(rows().length === 4, `stream rows=4 (got ${rows().length})`);
+    t(!document.querySelector('#list').textContent.includes('NOISY'), 'ignored entry hidden from stream');
+
+    document.getElementById('wfBtn').click();
+    await sleep(60);
+    const wf = [...document.querySelectorAll('#list .cs-wf')];
+    t(wf.length === 1, `waterfall rows=1 (got ${wf.length})`);
+    t(!!(wf[0] && wf[0].querySelector('.cs-wf-bar')), 'waterfall bar rendered');
+    const curlBtn = wf[0] && wf[0].querySelector('[data-act="curl"]');
+    t(!!curlBtn, 'row cURL action present');
+    if (curlBtn) { curlBtn.click(); await sleep(60); }
+    const clip = window.__clip || '';
+    t(clip.startsWith('curl -X POST'), 'cURL starts with method: ' + JSON.stringify(clip.slice(0, 40)));
+    t(clip.includes("'https://api.example.com/submit'"), 'cURL contains url');
+    t(clip.includes(`--data-raw '{"a":1}'`), 'cURL body');
+
+    document.getElementById('dashBtn').click();
+    await sleep(100);
+    t(document.getElementById('dashDrawer').classList.contains('show'), 'dashboard drawer open');
+    t(document.getElementById('dashList').querySelectorAll('.cs-dash-row').length === 2, 'dashboard 2 tab rows');
+    t(document.getElementById('dashList').textContent.includes('Other Site'), 'dashboard row title');
+
+    document.getElementById('wfBtn').click();
+    await sleep(60);
+    t(rows().length === 4, `stream restored rows=4 (got ${rows().length})`);
+  } catch (err) {
+    out.push('FAIL exception: ' + (err && err.message));
+  }
+  const d = document.createElement('pre');
+  d.id = 'testout';
+  d.textContent = out.join(' | ');
+  document.body.appendChild(d);
+})();
