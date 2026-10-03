@@ -1,0 +1,406 @@
+/* console-radar / components.css � Layer 4: stream rows, groups, detail, drawers, waterfall, dashboard, options, a11y. Requires tokens.css + base.css + layout.css. */
+
+/* ========================== LAYER 4 — COMPONENTS ========================== */
+
+/* ---- toolbars ---- */
+.cs-toolbar { flex: none; display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; padding: var(--space-3) var(--space-5) 0; }
+.cs-toolbar.second { padding-top: 6px; }
+.cs-spacer { flex: 1; }
+.cs-tabs { flex: none; display: flex; gap: var(--space-2); padding: 9px var(--space-5) 0; overflow-x: auto; scrollbar-width: none; }
+.cs-tabs::-webkit-scrollbar { display: none; }
+.cs-tab {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  height: var(--h-ctl); padding: 0 var(--space-4);
+  font-size: var(--fs-sm); font-weight: 600; color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer; white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease;
+}
+.cs-tab:hover { border-color: var(--border-2); color: var(--text); }
+.cs-tab[aria-selected="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+.cs-tab:focus-visible { outline-offset: 1px; }
+
+/* ---- banner ---- */
+.cs-banner {
+  display: none;
+  margin: var(--space-3) var(--space-5) 0; padding: var(--space-3) var(--space-4);
+  font-size: var(--fs-md); font-weight: 600;
+  color: var(--info); background: var(--info-bg);
+  border: 1px solid var(--info-border);
+  border-left: 3px solid var(--info);
+  border-radius: var(--radius-sm);
+}
+.cs-banner.show { display: block; }
+
+/* ---- section labels (eyebrow + rule) ---- */
+.cs-section-label {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) 0;
+  font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.cs-section-label::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+/* ---- the single scroll region ---- */
+.cs-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 6px; }
+
+/* ---- lists ---- */
+.cs-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-5) 0; }
+.cs-empty {
+  padding: 20px var(--space-5); text-align: center;
+  font-size: var(--fs-md); color: var(--text-2);
+  background: var(--surface);
+  border: 1px dashed var(--border-2);
+  border-radius: var(--radius-lg);
+}
+
+/* ---- category sections inside the stream ---- */
+.cs-group { display: block; }
+.cs-group-head {
+  position: sticky; top: 0; z-index: var(--z-sticky);
+  display: flex; align-items: center; gap: var(--space-3);
+  width: calc(100% + 2 * var(--space-5)); margin: var(--space-3) calc(-1 * var(--space-5)) 0; padding: 8px var(--space-5) 7px;
+  font-family: var(--font); text-align: left; color: var(--text);
+  background: var(--bg);
+  border: 0; border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.cs-group-head:hover .cs-group-label { color: var(--text); }
+.cs-group-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex-shrink: 0; }
+.cs-group[data-group="errors"] .cs-group-dot { background: var(--error); }
+.cs-group[data-group="warnings"] .cs-group-dot { background: var(--meter-warn); }
+.cs-group[data-group="logs"] .cs-group-dot { background: var(--info); }
+.cs-group[data-group="network"] .cs-group-dot { background: var(--ok); }
+.cs-group-label {
+  font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-2);
+  transition: color var(--t-fast) ease;
+}
+.cs-group-n {
+  font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums;
+  padding: 1px 7px; border-radius: var(--radius-pill);
+  background: var(--neutral-bg); color: var(--text-2);
+}
+.cs-group[data-group="errors"] .cs-group-n { background: var(--error-bg); color: var(--error); }
+.cs-group[data-group="warnings"] .cs-group-n { background: var(--warning-bg); color: var(--warning); }
+.cs-group-chevron { margin-left: auto; font-size: 10px; color: var(--text-3); transition: transform var(--t-fast) ease; }
+.cs-group.collapsed .cs-group-chevron { transform: rotate(-90deg); }
+.cs-group.collapsed .cs-group-rows { display: none; }
+.cs-group-rows { display: flex; flex-direction: column; gap: 5px; padding: 6px 0 var(--space-4); }
+
+/* ---- data rows (two-line cards) ----
+   Flat by default: hover only deepens the border (no shadow lift),
+   open rows get an accent border. Severity lives in the 3px left rail
+   + badge — scannable without rainbow noise. */
+.cs-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  transition: border-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
+}
+.cs-row:hover { border-color: var(--border-2); }
+.cs-row.open { border-color: var(--accent-border); box-shadow: var(--shadow-1); }
+.cs-row.pinned { background: var(--pin-bg); border-color: var(--pin-border); border-left-color: var(--pin); }
+.cs-row.dragging { opacity: 0.5; }
+
+.cs-row-head {
+  display: flex; flex-direction: column; gap: var(--space-1);
+  width: 100%; padding: 12px var(--space-5);
+  text-align: left; background: none; border: 0; color: inherit;
+  cursor: pointer; font-family: var(--font); font-size: var(--fs-md);
+}
+.cs-row-head:hover { background: var(--surface-2); }
+.cs-row.pinned .cs-row-head:hover { background: var(--surface-3); }
+.cs-row-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cs-row-meta {
+  display: flex; align-items: center; gap: var(--space-2); min-width: 0;
+  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cs-meta-sep { color: var(--border-2); }
+
+.cs-time { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.cs-badge {
+  flex-shrink: 0;
+  font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 2px 7px; border-radius: var(--radius-xs);
+  white-space: nowrap;
+}
+.cs-count-badge {
+  flex-shrink: 0;
+  background: var(--text); color: var(--surface);
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-2xs); font-weight: 800; padding: 1px 7px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-preview {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--mono); font-size: var(--fs-md); color: var(--text);
+}
+.cs-src { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* row actions: always visible at 45% — never fully hidden (affordance +
+   keyboard/touch users); full strength on hover / focus / open */
+.cs-row-actions { display: flex; gap: var(--space-1); flex-shrink: 0; opacity: 0.45; transition: opacity var(--t-fast) ease; }
+.cs-row:hover .cs-row-actions, .cs-row:focus-within .cs-row-actions, .cs-row.open .cs-row-actions { opacity: 1; }
+.cs-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; height: 28px; padding: 0 6px;
+  font-size: var(--fs-sm); line-height: 1; color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color var(--t-fast) ease, color var(--t-fast) ease, background var(--t-fast) ease;
+}
+.cs-icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.cs-icon-btn.active { background: var(--pin-bg); color: var(--pin); border-color: var(--pin-border); }
+
+/* severity rails + badges */
+.cs-row.cat-error { border-left-color: var(--error); }
+.cs-row.cat-error .cs-badge { background: var(--error-bg); color: var(--error); border: 1px solid var(--error-border); }
+.cs-row.cat-warning { border-left-color: var(--meter-warn); }
+.cs-row.cat-warning .cs-badge { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
+.cs-row.cat-info { border-left-color: var(--info); }
+.cs-row.cat-info .cs-badge { background: var(--info-bg); color: var(--info); border: 1px solid var(--info-border); }
+.cs-row.cat-log .cs-badge, .cs-row.cat-debug .cs-badge { background: var(--neutral-bg); color: var(--text-2); border: 1px solid var(--border); }
+.cs-row.cat-network-sent { border-left-color: var(--accent); }
+.cs-row.cat-network-sent .cs-badge { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+.cs-row.cat-network-received { border-left-color: var(--ok); }
+.cs-row.cat-network-received .cs-badge { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+
+/* ---- expanded detail ---- */
+.cs-detail { display: none; padding: 10px var(--space-5) var(--space-5); border-top: 1px dashed var(--border); background: var(--surface-2); }
+.cs-row.open .cs-detail { display: block; }
+.cs-kv { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-1) var(--space-4); font-size: var(--fs-sm); margin-top: var(--space-3); }
+.cs-kv dt { color: var(--text-muted); font-weight: 600; }
+.cs-kv dd { margin: 0; font-family: var(--mono); word-break: break-word; color: var(--text); }
+.cs-detail h4 {
+  margin: var(--space-4) 0 5px;
+  font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-muted);
+}
+.cs-pre {
+  margin: 0; padding: var(--space-3) var(--space-4);
+  font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.55;
+  white-space: pre-wrap; word-break: break-word;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  max-height: 320px; overflow: auto;
+}
+.cs-copy-row { display: flex; justify-content: flex-end; margin-top: var(--space-2); }
+.cs-child {
+  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 3px 0 0 10px; border-left: 2px solid var(--border);
+}
+.cs-chevron {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 20px; height: 20px; flex-shrink: 0;
+  color: var(--text-muted); font-size: 10px;
+  transition: transform var(--t-fast) ease;
+}
+.cs-row.open .cs-chevron { transform: rotate(90deg); }
+
+/* ---- snapshots drawer ---- */
+.cs-drawer {
+  display: none;
+  margin-top: var(--space-5); padding: var(--space-5);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.cs-drawer.show { display: block; }
+.cs-drawer h3 { margin: 0 0 var(--space-3); font-size: var(--fs-lg); letter-spacing: -0.01em; }
+.cs-snap-row {
+  display: flex; gap: var(--space-3); align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-md);
+}
+.cs-snap-name { font-weight: 700; }
+.cs-snap-meta { color: var(--text-muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-snap-swatch {
+  flex-shrink: 0;
+  width: 14px; height: 14px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-2);
+}
+.cs-snap-color-input {
+  width: 40px; height: 30px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.cs-snap-color-input::-webkit-color-swatch-wrapper { padding: 2px; }
+.cs-snap-color-input::-webkit-color-swatch { border: 0; border-radius: var(--radius-xs); }
+
+/* ---- footer ---- */
+.cs-footer {
+  flex: none;
+  display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap;
+  padding: 6px var(--space-5);
+  font-size: var(--fs-xs); color: var(--text-muted);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+}
+.cs-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); display: inline-block; flex-shrink: 0; }
+.cs-status-dot.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
+
+/* ---- export menu ---- */
+.cs-export-wrap { position: relative; }
+.cs-popover {
+  position: absolute; bottom: calc(100% + var(--space-3)); right: 0; z-index: var(--z-popover);
+  min-width: 216px; padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-2);
+  display: none;
+}
+.cs-popover.open { display: block; }
+.cs-pop-title {
+  font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--text-muted); padding: 6px 7px var(--space-1);
+}
+.cs-pop-check { padding: var(--space-1) 7px; font-size: var(--fs-md); }
+.cs-pop-sep { height: 1px; background: var(--border); margin: var(--space-2) 0; }
+.cs-pop-item {
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; padding: 6px 7px;
+  font-family: var(--font); font-size: var(--fs-md); font-weight: 600; text-align: left;
+  color: var(--text); background: none; border: 0; border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.cs-pop-item:hover { background: var(--surface-2); }
+.cs-pop-item.accent { color: var(--accent); font-weight: 700; }
+
+/* ---- options page ---- */
+.cs-options {
+  max-width: 680px; height: 100vh; overflow-y: auto;
+  margin: 0 auto; padding: var(--space-6) var(--space-5) 48px;
+}
+.cs-page-head { display: flex; align-items: center; gap: var(--space-4); margin-bottom: 18px; }
+.cs-page-head h1 { margin: 0; font-size: var(--fs-xl); letter-spacing: -0.02em; }
+.cs-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  padding: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+.cs-card h2 { margin: 0 0 6px; font-size: var(--fs-lg); letter-spacing: -0.01em; }
+.cs-card p { margin: 6px 0; font-size: var(--fs-md); color: var(--text-2); }
+.cs-card label { display: block; font-size: var(--fs-md); font-weight: 600; margin-bottom: var(--space-2); }
+.cs-card input[type="number"] {
+  width: 150px; height: var(--h-ctl); padding: 0 10px;
+  font-size: var(--fs-md); color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+}
+.cs-card .cs-select { margin-bottom: var(--space-1); }
+.cs-status { font-size: var(--fs-sm); color: var(--ok); min-height: 18px; margin-top: var(--space-3); }
+.cs-trust-row {
+  display: flex; gap: var(--space-3); align-items: center;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+  font-family: var(--mono); font-size: var(--fs-sm);
+}
+.cs-trust-row .cs-btn { font-family: var(--font); }
+
+/* ---- waterfall (network timeline) ----
+   True columns: fixed-width method, flex track with 10% gridlines
+   (a visible time axis), fixed-width right-aligned duration.
+   Track and bars share --radius-xs so corners always align. */
+.cs-wf-head { flex-direction: row; align-items: center; gap: 10px; }
+.cs-wf-method {
+  flex: 0 0 52px;
+  font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700;
+  color: var(--text-2); letter-spacing: 0.03em;
+}
+.cs-wf-track {
+  position: relative; flex: 1 1 180px; min-width: 90px; max-width: 420px;
+  height: 16px;
+  background-color: var(--surface-2);
+  background-image: repeating-linear-gradient(90deg, var(--border) 0, var(--border) 1px, transparent 1px, transparent 10%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+}
+.cs-wf-bar {
+  position: absolute; top: 2px; bottom: 2px;
+  min-width: 3px;
+  border-radius: var(--radius-xs);
+  background: var(--ok);
+}
+.cs-wf-bar.ok { background: var(--ok); }
+.cs-wf-bar.redir { background: var(--info); }
+.cs-wf-bar.bad { background: var(--error); }
+.cs-wf-bar.pend {
+  background: repeating-linear-gradient(45deg, var(--warning), var(--warning) 3px, transparent 3px, transparent 6px);
+  border: 1px dashed var(--warning);
+}
+.cs-wf-dur {
+  flex: 0 0 64px;
+  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ---- ignore rules ---- */
+.cs-drawer-row { display: flex; gap: var(--space-3); margin-bottom: var(--space-2); }
+.cs-ignore-row { display: flex; align-items: center; gap: var(--space-2); padding: 7px 0; border-top: 1px solid var(--border); }
+.cs-ignore-pat { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--fs-sm); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-hint { font-size: var(--fs-sm); color: var(--text-muted); margin: 6px 0 10px; }
+.cs-hint .cs-btn { vertical-align: baseline; }
+
+/* ---- multi-tab dashboard ---- */
+.cs-dash-row {
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; padding: 9px 10px;
+  font-family: var(--font); text-align: left;
+  background: none; border: 0; border-top: 1px solid var(--border);
+  border-radius: 0;
+  cursor: pointer;
+  color: var(--text);
+}
+.cs-dash-row:hover { background: var(--surface-2); }
+.cs-dash-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex-shrink: 0; }
+.cs-dash-dot.active { background: var(--ok); }
+.cs-dash-info { flex: 1; min-width: 0; }
+.cs-dash-title { font-size: var(--fs-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-dash-url { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-dash-counts { display: flex; gap: var(--space-2); flex-shrink: 0; }
+
+/* ---- options textarea ---- */
+.cs-textarea {
+  width: 100%; min-height: 96px;
+  padding: var(--space-3);
+  font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.55;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  outline: none;
+  resize: vertical;
+}
+.cs-textarea:hover { border-color: var(--text-3); }
+.cs-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* ---- a11y ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

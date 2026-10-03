@@ -1,0 +1,92 @@
+/* console-radar / layout.css — Layer 3: app shell, topbar, sidebar, main, footer. Requires tokens.css + base.css. */
+
+/* ============================ LAYER 3 â€” LAYOUT ============================ */
+
+.cs-app { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
+body.popup { width: 640px; }
+body.popup .cs-app { height: 600px; }
+
+/* ---- topbar ---- */
+.cs-topbar {
+  flex: none;
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: 6px var(--space-5);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.cs-brand { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.cs-mark { width: 28px; height: 28px; border-radius: 50%; display: block; flex-shrink: 0; }
+.cs-brand-name { font-size: 13px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+.cs-host {
+  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding-left: var(--space-4); border-left: 1px solid var(--border);
+}
+.cs-top-actions { display: flex; gap: var(--space-3); align-items: center; margin-left: auto; flex-shrink: 0; }
+
+/* ---- header strip (URL / gate / counts) ---- */
+.cs-header { flex: none; padding: var(--space-3) var(--space-5); background: var(--surface); border-bottom: 1px solid var(--border); }
+.cs-subtitle {
+  margin: 0; font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cs-counts { display: flex; gap: var(--space-2); margin-top: var(--space-3); flex-wrap: wrap; }
+.cs-meter { display: flex; height: 4px; border-radius: var(--radius-pill); overflow: hidden; background: var(--surface-3); margin-top: var(--space-3); }
+.cs-meter > span { display: block; height: 100%; }
+
+/* ---- body split ---- */
+.cs-layout { display: flex; flex: 1; min-height: 0; }
+.cs-app.side-collapsed .cs-side { display: none; }
+
+.cs-side {
+  width: 196px; flex: none;
+  display: flex; flex-direction: column; gap: var(--space-1);
+  padding: var(--space-3) 10px;
+  background: var(--sidebar); color: var(--sidebar-ink);
+  border-right: 1px solid var(--sidebar-line);
+  overflow: hidden;
+}
+.cs-side-title {
+  font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--sidebar-muted); padding: var(--space-3) var(--space-3) 5px;
+}
+.cs-navbtn {
+  position: relative;
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; min-height: var(--h-ctl); padding: 7px 10px;
+  font-size: var(--fs-md); font-weight: 600; text-align: left;
+  color: var(--sidebar-ink);
+  background: transparent; border: 0; border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background var(--t-fast) ease;
+}
+.cs-navbtn::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--sidebar-muted); flex-shrink: 0; }
+.cs-navbtn[data-filter="errors"]::before { background: var(--error); }
+.cs-navbtn[data-filter="warnings"]::before { background: var(--meter-warn); }
+.cs-navbtn[data-filter="logs"]::before { background: var(--sidebar-muted); }
+.cs-navbtn[data-filter="sent"]::before { background: var(--accent); }
+.cs-navbtn[data-filter="received"]::before { background: var(--ok); }
+.cs-navbtn[data-filter="locked"]::before { background: var(--pin); }
+.cs-navbtn[data-filter="snaps"]::before { background: var(--info); }
+.cs-navbtn:hover { background: var(--sidebar-active); }
+.cs-navbtn[aria-selected="true"] { background: var(--sidebar-active); box-shadow: inset 3px 0 0 var(--accent); }
+.cs-navbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.cs-navbtn .cs-n {
+  margin-left: auto; min-width: 20px; text-align: center;
+  font-size: var(--fs-xs); font-weight: 700; font-variant-numeric: tabular-nums;
+  padding: 1px 6px; border-radius: var(--radius-pill);
+  background: var(--sidebar-active); color: var(--sidebar-ink);
+}
+.cs-navbtn .cs-n.alert { background: var(--error); color: var(--sidebar-ink); }
+.cs-side-foot {
+  margin-top: auto; padding: 9px 10px 3px;
+  font-size: var(--fs-xs); line-height: 1.45; color: var(--sidebar-muted);
+  border-top: 1px solid var(--sidebar-line);
+}
+
+.cs-main {
+  flex: 1; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+  background: var(--bg);
+}
+

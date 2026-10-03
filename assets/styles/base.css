@@ -1,0 +1,164 @@
+/* console-radar / base.css � Layer 2: reset + primitives (buttons, inputs, selects, chips, switches, badges). Requires tokens.css. */
+
+/* ========================== LAYER 2 — PRIMITIVES ========================== */
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea { font-family: inherit; }
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-xs); }
+
+::selection { background: var(--accent-soft); color: var(--text); }
+
+/* thin, unobtrusive scrollbars (single scroll region styles them all) */
+.cs-scroll, .cs-pre, .cs-options, .cs-drawer {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}
+.cs-scroll::-webkit-scrollbar, .cs-pre::-webkit-scrollbar, .cs-options::-webkit-scrollbar { width: 10px; height: 10px; }
+.cs-scroll::-webkit-scrollbar-track, .cs-pre::-webkit-scrollbar-track, .cs-options::-webkit-scrollbar-track { background: transparent; }
+.cs-scroll::-webkit-scrollbar-thumb, .cs-pre::-webkit-scrollbar-thumb, .cs-options::-webkit-scrollbar-thumb {
+  background: var(--border-2); border-radius: var(--radius-pill);
+  border: 2px solid transparent; background-clip: content-box;
+}
+
+/* ---- buttons ----
+   One height per context: --h-ctl inside bars, --h-ctl-sm when compact.
+   Press = background shift (no translate — nothing moves or feels cheap). */
+.cs-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  height: var(--h-ctl); padding: 0 var(--space-4);
+  font-size: var(--fs-md); font-weight: 600; letter-spacing: -0.005em;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  cursor: pointer; white-space: nowrap;
+  transition: background var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease;
+}
+.cs-btn:hover { background: var(--surface-3); border-color: var(--text-3); }
+.cs-btn:active { background: var(--surface-3); }
+.cs-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.cs-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.cs-btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.cs-btn.primary:active { background: var(--accent-hover); }
+.cs-btn.danger { color: var(--error); border-color: var(--error-border); background: var(--error-bg); }
+.cs-btn.danger:hover { border-color: var(--error); }
+.cs-btn.small { height: var(--h-ctl-sm); padding: 0 var(--space-3); font-size: var(--fs-sm); }
+.cs-btn.ghost { background: none; border-color: transparent; color: var(--text-2); box-shadow: none; }
+.cs-btn.ghost:hover { background: var(--surface-2); border-color: var(--border-2); color: var(--text); }
+.cs-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); }
+/* every control in a bar shares one height — no ragged rows */
+.cs-topbar .cs-btn, .cs-toolbar .cs-btn, .cs-footer .cs-btn { height: var(--h-ctl); }
+
+/* ---- inputs ---- */
+.cs-search, .cs-input {
+  height: var(--h-ctl); padding: 0 var(--space-4);
+  font-size: var(--fs-md); color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  outline: none;
+  transition: border-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
+}
+.cs-search { flex: 1 1 240px; min-width: 150px; padding-left: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%2364748b' stroke-width='1.6'/%3E%3Cpath d='M10.6 10.6L14.2 14.2' stroke='%2364748b' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: left 10px center;
+}
+.cs-search::placeholder, .cs-input::placeholder { color: var(--text-muted); }
+.cs-search:hover, .cs-input:hover { border-color: var(--text-3); }
+.cs-search:focus, .cs-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* ---- selects — same height/hover/focus as inputs ---- */
+.cs-select {
+  height: var(--h-ctl); padding: 0 28px 0 10px;
+  font-size: var(--fs-md); font-weight: 600; color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4 6.5l4 3.5 4-3.5' fill='none' stroke='%2364748b' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 7px center;
+  outline: none;
+  transition: border-color var(--t-fast) ease, box-shadow var(--t-fast) ease;
+}
+.cs-select:hover { border-color: var(--text-3); }
+.cs-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* ---- checkbox chips (filter toggles) — same height as buttons ---- */
+.cs-check {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  height: var(--h-ctl); padding: 0 var(--space-4);
+  font-size: var(--fs-sm); font-weight: 500; color: var(--text-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer; white-space: nowrap;
+  transition: background var(--t-fast) ease, border-color var(--t-fast) ease, color var(--t-fast) ease;
+}
+.cs-check:hover { border-color: var(--border-2); color: var(--text); }
+.cs-check input[type="checkbox"] { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; cursor: pointer; }
+.cs-check:has(input:checked) {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cs-check:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- enable switch ---- */
+.cs-enable {
+  display: flex; align-items: center; gap: var(--space-3);
+  height: var(--h-ctl);
+  padding: 0 var(--space-4) 0 6px;
+  border: 1px solid var(--border); border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+.cs-enable-label { font-size: var(--fs-xs); font-weight: 700; color: var(--text-muted); min-width: 20px; text-align: center; }
+.cs-enable-label.on { color: var(--ok); }
+.cs-switch { position: relative; display: inline-block; width: 36px; height: 20px; flex-shrink: 0; }
+.cs-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cs-track { position: absolute; inset: 0; border-radius: var(--radius-pill); background: var(--border-2); transition: background var(--t-med) ease; }
+.cs-thumb { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-1); transition: transform var(--t-med) ease; }
+.cs-switch input:checked + .cs-track { background: var(--ok); }
+.cs-switch input:checked + .cs-track .cs-thumb { transform: translateX(16px); }
+.cs-switch input:focus-visible + .cs-track { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- status pill / counts / badges — one eyebrow style ---- */
+.cs-env {
+  font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 3px var(--space-3); border-radius: var(--radius-pill);
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted);
+  white-space: nowrap;
+}
+.cs-env.on { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-border); }
+.cs-env.off { background: var(--neutral-bg); color: var(--text-muted); }
+
+.cs-count {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  font-size: var(--fs-xs); font-weight: 600; color: var(--text-2);
+  padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill);
+  border: 1px solid var(--border); background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+}
+.cs-count.err { background: var(--error-bg); color: var(--error); border-color: var(--error-border); }
+.cs-count.warn { background: var(--warning-bg); color: var(--warning); border-color: var(--warning-border); }
+.cs-count.info { background: var(--info-bg); color: var(--info); border-color: var(--info-border); }
+.cs-count.sent { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-border); }
+.cs-count.recv { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-border); }
+.cs-count.pin { background: var(--pin-bg); color: var(--pin); border-color: var(--pin-border); }
+
