@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Console Radar",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Enterprise console + network monitor for the active tab. OFF by default — enable per tab. Sidebar with live counts, lock, snapshots, multi-format export.",
   "minimum_chrome_version": "116",
   "icons": {

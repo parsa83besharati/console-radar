@@ -320,14 +320,22 @@
         const response = await originalFetch(input, init);
         const durationMs = Math.round(performance.now() - start);
         let respPreview;
+        let sizeBytes;
+        try {
+          const len = Number(response.headers.get('content-length'));
+          if (Number.isFinite(len) && len > 0) sizeBytes = len;
+        } catch { /* no content-length */ }
         try {
           const clone = response.clone();
           const ct = (clone.headers.get('content-type') || '').toLowerCase();
           if (ct.includes('json') || ct.includes('text') || ct.includes('javascript') || ct.includes('xml') || ct.includes('urlencoded') || ct === '') {
             const text = await clone.text();
             respPreview = truncate(text, MAX_BODY_PREVIEW);
+            if (sizeBytes == null) sizeBytes = new Blob([text]).size;
           } else {
-            respPreview = `[${ct || 'binary'} ${await clone.blob().then((b) => b.size).catch(() => '?')} bytes]`;
+            const n = await clone.blob().then((b) => b.size).catch(() => null);
+            if (typeof n === 'number') sizeBytes = n;
+            respPreview = `[${ct || 'binary'} ${sizeBytes != null ? sizeBytes : '?'} bytes]`;
           }
         } catch {
           respPreview = '[response preview unavailable]';
@@ -343,6 +351,7 @@
           statusText: truncate(String(response.statusText || ''), 200),
           ok: response.ok,
           durationMs,
+          sizeBytes,
           responseBodyPreview: respPreview,
           preview: `${response.status} ${truncate(url, 300)} (${durationMs}ms)`
         });
@@ -415,10 +424,17 @@
             const durationMs = Math.round(performance.now() - meta.start);
             const status = xhr.status ?? 0;
             let respPreview;
+            let sizeBytes;
+            try {
+              const len = Number(xhr.getResponseHeader('content-length'));
+              if (Number.isFinite(len) && len > 0) sizeBytes = len;
+            } catch { /* no content-length */ }
             try {
               const rt = xhr.responseType;
               if (!rt || rt === 'text' || rt === 'json') {
-                respPreview = truncate(String(xhr.responseText || '').slice(0, MAX_BODY_PREVIEW), MAX_BODY_PREVIEW);
+                const text = String(xhr.responseText || '');
+                respPreview = truncate(text.slice(0, MAX_BODY_PREVIEW), MAX_BODY_PREVIEW);
+                if (sizeBytes == null) sizeBytes = new Blob([text]).size;
               } else {
                 respPreview = `[${rt || 'binary'} response]`;
               }
@@ -448,6 +464,7 @@
                 statusText: truncate(String(xhr.statusText || ''), 200),
                 ok: status >= 200 && status < 400,
                 durationMs,
+                sizeBytes,
                 responseBodyPreview: respPreview,
                 preview: `${status} ${truncate(meta.url, 300)} (${durationMs}ms)`
               });

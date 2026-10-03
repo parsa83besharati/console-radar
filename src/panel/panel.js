@@ -12,13 +12,14 @@ import {
 } from '../shared/constants.js';
 import {
   escapeHtml, formatTime, badgeLabel, isNetwork,
-  groupOf, metaOf, normalizeTheme, sorted as sortedBy
+  groupOf, metaOf, normalizeTheme, sorted as sortedBy,
+  formatBytes, timeTicks, formatTick
 } from '../shared/format.js';
 import {
   escapeRe, compilePatterns, isIgnored as isEntryIgnored, readIgnoreRules
 } from '../shared/ignore.js';
 import { prettyBody, toCurl as toCurlFor, canCurl } from '../shared/curl.js';
-import { copyText, showAlert, hideAlert, isAllowedIncognito } from '../shared/ui.js';
+import { copyText, showAlert, hideAlert, isAllowedIncognito, wireExpand } from '../shared/ui.js';
 import { slimEntry, syncExportCats as syncExportCatsFor } from '../shared/export.js';
 
 const TABS = [
@@ -50,6 +51,7 @@ const state = {
   paused: false,
   pending: [],
   collapsed: new Set(),   // collapsed stream sections (errors/warnings/logs/network)
+  open: new Set(),        // expanded row ids — survives the 3s re-render
   standalone: false,      // true when opened as a full-height tab (?tab=<id>)
   viewingSnapshot: null, // snapshot id when inspecting a saved view
   incognito: false,
@@ -433,10 +435,7 @@ function makeRow(e, opts = {}) {
     `<div class="cs-detail">${detailHtml(e)}${(opts.children || []).map((c) =>
       `<div class="cs-child">${escapeHtml(formatTime(c.timestamp))} — ${escapeHtml(String(c.preview || '').slice(0, 220))}</div>`).join('')}</div>`;
 
-  row.querySelector('.cs-row-head').addEventListener('click', (ev) => {
-    if (ev.target.closest('[data-act]')) return;
-    row.classList.toggle('open');
-  });
+  wireExpand(row, row.querySelector('.cs-row-head'), e.id, state.open);
   wireDetailCopy(row, e);
   row.querySelectorAll('[data-act]').forEach((btn) => {
     btn.addEventListener('click', (ev) => {
@@ -615,39 +614,58 @@ function renderWaterfall(source) {
   const t0 = Math.min(...rows.map((r) => r.start));
   const t1 = Math.max(...rows.map((r) => r.start + (r.dur || 0)));
   const span = Math.max(t1 - t0, 1);
+  const { ticks } = timeTicks(span);
   const frag = document.createDocumentFragment();
+
+  /* header + shared time axis: every row's track starts at the same
+     x-offset because the layout is a grid, not a ragged flex row */
+  const head = document.createElement('div');
+  head.className = 'cs-wf-grid cs-wf-axis-row';
+  head.innerHTML =
+    `<span class="cs-wf-cell cs-wf-col-name">Request</span>` +
+    `<span class="cs-wf-cell cs-wf-col-method">Method</span>` +
+    `<span class="cs-wf-cell cs-wf-col-status">Status</span>` +
+    `<span class="cs-wf-cell cs-wf-col-size">Size</span>` +
+    `<span class="cs-wf-cell cs-wf-col-dur">Time</span>` +
+    `<span class="cs-wf-cell cs-wf-col-track"><span class="cs-wf-axis">` +
+    ticks.map((t) => `<span class="cs-wf-tick" style="left:${((t / span) * 100).toFixed(3)}%">${escapeHtml(formatTick(t))}</span>`).join('') +
+    `</span></span>`;
+  frag.appendChild(head);
+
   for (const r of rows) {
     const e = r.e;
     const bad = e.category === 'error' || (Number(e.status) || 0) >= 400;
     const pend = r.dur == null;
     const cls = pend ? 'pend' : bad ? 'bad' : (Number(e.status) || 0) >= 300 ? 'redir' : 'ok';
     const left = ((r.start - t0) / span) * 100;
-    const width = r.dur != null ? Math.max((r.dur / span) * 100, 0.8) : 1.2;
+    const width = r.dur != null ? Math.max((r.dur / span) * 100, 0.6) : 1.2;
+    const pinned = pinnedIds().has(e.id);
+    const status = e.status != null && e.status !== '' ? String(e.status) : (bad ? 'ERR' : '—');
     const row = document.createElement('div');
-    row.className = `cs-row cs-wf cat-${String(e.category || 'log').replace(/[^a-z-]/g, '') || 'log'}${pinnedIds().has(e.id) ? ' pinned' : ''}`;
+    row.className = `cs-row cs-wf cat-${String(e.category || 'log').replace(/[^a-z-]/g, '') || 'log'}${pinned ? ' pinned' : ''}`;
     row.dataset.entryId = e.id;
     row.innerHTML =
-      `<button class="cs-row-head cs-wf-head" type="button">` +
-      `<span class="cs-row-top">` +
-      `<span class="cs-badge">${escapeHtml(String(badgeLabel(e)).slice(0, 12))}</span>` +
-      `<span class="cs-wf-method">${escapeHtml(String(e.method || '').toUpperCase().slice(0, 7))}</span>` +
-      `<span class="cs-preview" title="${escapeHtml(String(e.url || '').slice(0, 2000))}">${escapeHtml(String(e.url || '').slice(0, 400))}</span>` +
-      `<span class="cs-wf-track"><span class="cs-wf-bar ${cls}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%"></span></span>` +
-      `<span class="cs-wf-dur">${r.dur != null ? `${r.dur} ms` : 'pending'}</span>` +
-      `<span class="cs-row-actions">` +
-      `<span class="cs-icon-btn${pinnedIds().has(e.id) ? ' active' : ''}" data-act="pin" title="Lock (keep on clear)">${pinnedIds().has(e.id) ? '★' : '☆'}</span>` +
+      `<div class="cs-wf-grid cs-wf-head" role="button" tabindex="0">` +
+      `<span class="cs-wf-cell cs-wf-col-name"><span class="cs-chevron">▶</span>` +
+      `<span class="cs-preview" title="${escapeHtml(String(e.url || '').slice(0, 2000))}">${escapeHtml(String(e.url || e.preview || '').slice(0, 400))}</span></span>` +
+      `<span class="cs-wf-cell cs-wf-col-method">${escapeHtml(String(e.method || '').toUpperCase().slice(0, 7))}</span>` +
+      `<span class="cs-wf-cell cs-wf-col-status s-${escapeHtml(status.replace(/\D/g, '') || 'x')}">${escapeHtml(status)}</span>` +
+      `<span class="cs-wf-cell cs-wf-col-size">${escapeHtml(formatBytes(e.sizeBytes)) || '—'}</span>` +
+      `<span class="cs-wf-cell cs-wf-col-dur">${r.dur != null ? `${r.dur} ms` : 'pending'}</span>` +
+      `<span class="cs-wf-cell cs-wf-col-track"><span class="cs-wf-track"><span class="cs-wf-bar ${cls}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%"></span></span></span>` +
+      `<span class="cs-wf-cell cs-wf-col-act"><span class="cs-row-actions">` +
+      `<span class="cs-icon-btn${pinned ? ' active' : ''}" data-act="pin" title="Lock (keep on clear)">${pinned ? '★' : '☆'}</span>` +
       `<span class="cs-icon-btn" data-act="copy" title="Copy preview">⧉</span>` +
       `<span class="cs-icon-btn" data-act="copy-json" title="Copy full JSON">{ }</span>` +
       (canCurl(e) ? `<span class="cs-icon-btn" data-act="curl" title="Copy as cURL">cURL</span>` : '') +
       `<span class="cs-icon-btn" data-act="ignore" title="Ignore similar entries on this site">🚫</span>` +
-      `</span>` +
-      `<span class="cs-chevron">▶</span>` +
-      `</span>` +
-      `</button>` +
+      `</span></span>` +
+      `</div>` +
       `<div class="cs-detail">${detailHtml(e)}</div>`;
-    row.querySelector('.cs-row-head').addEventListener('click', (ev) => {
-      if (ev.target.closest('[data-act]')) return;
-      row.classList.toggle('open');
+    const headEl = row.querySelector('.cs-wf-head');
+    wireExpand(row, headEl, e.id, state.open);
+    headEl.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); headEl.click(); }
     });
     wireDetailCopy(row, e);
     row.querySelectorAll('[data-act]').forEach((btn) => {

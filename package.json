@@ -1,6 +1,6 @@
 {
   "name": "console-radar",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Enterprise console + network monitor. OFF by default, enable per tab.",
   "type": "module",
   "license": "Apache-2.0",

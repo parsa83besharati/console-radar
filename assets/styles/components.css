@@ -1,4 +1,4 @@
-/* console-radar / components.css — Layer 4: stream rows, groups, detail, drawers, waterfall, dashboard, options, a11y. Requires tokens.css + base.css + layout.css. */
+/* console-radar / components.css ï¿½ Layer 4: stream rows, groups, detail, drawers, waterfall, dashboard, options, a11y. Requires tokens.css + base.css + layout.css. */
 
 /* ========================== LAYER 4 â€” COMPONENTS ========================== */
 
@@ -319,18 +319,82 @@
 .cs-trust-row .cs-btn { font-family: var(--font); }
 
 /* ---- waterfall (network timeline) ----
-   True columns: fixed-width method, flex track with 10% gridlines
-   (a visible time axis), fixed-width right-aligned duration.
-   Track and bars share --radius-xs so corners always align. */
-.cs-wf-head { flex-direction: row; align-items: center; gap: 10px; }
-.cs-wf-method {
-  flex: 0 0 52px;
-  font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700;
-  color: var(--text-2); letter-spacing: 0.03em;
+   A real CSS grid so every row's track shares one x-origin: without
+   this, bars sit at different offsets per row and cannot be compared.
+   Column template is identical on the axis header and on every row. */
+.cs-wf-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(140px, 2.2fr)   /* request name  */
+    64px                   /* method        */
+    68px                   /* status        */
+    72px                   /* size          */
+    72px                   /* time          */
+    minmax(160px, 3fr)     /* timeline track */
+    auto;                  /* row actions   */
+  align-items: center;
+  column-gap: var(--space-3);
 }
+.cs-wf-cell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-wf-col-name { display: flex; align-items: center; gap: var(--space-2); }
+.cs-wf-col-name .cs-preview { min-width: 0; }
+.cs-wf-col-method,
+.cs-wf-col-size,
+.cs-wf-col-dur {
+  font-family: var(--mono); font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums; color: var(--text-2);
+}
+.cs-wf-col-method { font-weight: 700; letter-spacing: 0.03em; }
+.cs-wf-col-size, .cs-wf-col-dur { text-align: right; color: var(--text-muted); }
+.cs-wf-col-status {
+  font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700;
+  font-variant-numeric: tabular-nums; text-align: center;
+  padding: 2px 0; border-radius: var(--radius-xs);
+  background: var(--neutral-bg); color: var(--text-2);
+}
+.cs-wf-col-status.s-2 { background: var(--ok-bg); color: var(--ok); }
+.cs-wf-col-status.s-3 { background: var(--info-bg); color: var(--info); }
+.cs-wf-col-status.s-4, .cs-wf-col-status.s-5 { background: var(--error-bg); color: var(--error); }
+.cs-wf-col-act { display: flex; justify-content: flex-end; }
+
+/* axis header + tick labels */
+.cs-wf-axis-row {
+  position: sticky; top: 0; z-index: var(--z-sticky);
+  padding: 0 var(--space-4) var(--space-2);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-2xs); font-weight: 800;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
+}
+.cs-wf-axis {
+  position: relative; display: block; height: 14px;
+  border-bottom: 1px solid var(--border-2);
+}
+.cs-wf-tick {
+  position: absolute; bottom: 2px;
+  transform: translateX(-50%);
+  font-family: var(--mono); font-size: var(--fs-2xs);
+  font-weight: 600; letter-spacing: 0; text-transform: none;
+  color: var(--text-muted); white-space: nowrap;
+}
+.cs-wf-tick::after {
+  content: ""; position: absolute; left: 50%; bottom: -3px;
+  width: 1px; height: 3px; background: var(--border-2);
+}
+
+/* rows */
+.cs-row.cs-wf { padding: 0; }
+.cs-row.cs-wf .cs-wf-head {
+  display: grid;
+  padding: 7px var(--space-4);
+  cursor: pointer;
+}
+.cs-row.cs-wf .cs-wf-head:hover { background: var(--surface-2); }
+.cs-row.pinned.cs-wf .cs-wf-head:hover { background: var(--surface-3); }
+.cs-row.cs-wf .cs-detail { padding-left: var(--space-4); padding-right: var(--space-4); }
+
 .cs-wf-track {
-  position: relative; flex: 1 1 180px; min-width: 90px; max-width: 420px;
-  height: 16px;
+  position: relative; display: block; width: 100%; height: 16px;
   background-color: var(--surface-2);
   background-image: repeating-linear-gradient(90deg, var(--border) 0, var(--border) 1px, transparent 1px, transparent 10%);
   border: 1px solid var(--border);
@@ -349,12 +413,6 @@
 .cs-wf-bar.pend {
   background: repeating-linear-gradient(45deg, var(--warning), var(--warning) 3px, transparent 3px, transparent 6px);
   border: 1px dashed var(--warning);
-}
-.cs-wf-dur {
-  flex: 0 0 64px;
-  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 /* ---- ignore rules ---- */

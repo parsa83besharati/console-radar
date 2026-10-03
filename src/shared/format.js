@@ -83,3 +83,36 @@ export function sorted(list, sort) {
   else arr.sort((a, b) => b.timestamp - a.timestamp);
   return arr;
 }
+
+/** Human-readable byte size for the network waterfall. */
+export function formatBytes(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v < 0) return '';
+  if (v < 1024) return `${v} B`;
+  if (v < 1024 * 1024) return `${(v / 1024).toFixed(v < 10240 ? 1 : 0)} kB`;
+  return `${(v / 1048576).toFixed(1)} MB`;
+}
+
+/**
+ * Pick a readable tick interval (1/2/5 x 10^n ms) covering `span`,
+ * and return the tick offsets in ms. Keeps the waterfall axis legible
+ * instead of printing raw percentages.
+ */
+export function timeTicks(span, target = 5) {
+  const s = Math.max(Number(span) || 0, 1);
+  const rough = s / Math.max(target, 1);
+  const mag = 10 ** Math.floor(Math.log10(rough));
+  const norm = rough / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+  const out = [];
+  for (let t = 0; t <= s + step * 0.001; t += step) out.push(Math.round(t));
+  return { step, ticks: out };
+}
+
+/** Format a tick offset for the axis label (ms below a second, else s). */
+export function formatTick(ms) {
+  const v = Number(ms) || 0;
+  if (v < 1000) return `${Math.round(v)}ms`;
+  const s = v / 1000;
+  return `${Number.isInteger(s) ? s : s.toFixed(1)}s`;
+}

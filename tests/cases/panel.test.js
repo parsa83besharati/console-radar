@@ -16,7 +16,7 @@
     t(!!(wf[0] && wf[0].querySelector('.cs-wf-bar')), 'waterfall bar rendered');
     t(wf[0] && wf[0].textContent.includes('42 ms'), 'waterfall duration label');
 
-    if (wf[0]) wf[0].querySelector('.cs-row-head').click();
+    if (wf[0]) wf[0].querySelector('.cs-wf-head').click();
     await sleep(40);
     const detail = wf[0] ? ((wf[0].querySelector('.cs-detail') || {}).textContent || '') : '';
     t(detail.includes('"a": 1'), 'sent body pretty-printed JSON');
@@ -47,6 +47,20 @@
     document.getElementById('wfBtn').click();
     await sleep(60);
     t(rows().length === 4, `stream restored rows=4 (got ${rows().length})`);
+
+    // regression: an expanded row must survive a re-render.
+    // pauseBtn calls refresh() -> renderStream(), the same code path
+    // the 3s poll interval uses.
+    const target = rows()[0];
+    const preview = target.querySelector('.cs-preview').textContent;
+    target.querySelector('.cs-row-head').click();
+    await sleep(40);
+    t(target.classList.contains('open'), 'row expands on click');
+    document.getElementById('pauseBtn').click();
+    await sleep(80);
+    const reopened = [...document.querySelectorAll('#list .cs-row')]
+      .filter((r) => r.classList.contains('open') && r.querySelector('.cs-preview') && r.querySelector('.cs-preview').textContent === preview);
+    t(reopened.length === 1, `expanded row survives re-render (got ${reopened.length} matching open)`);
   } catch (err) {
     out.push('FAIL exception: ' + (err && err.message));
   }

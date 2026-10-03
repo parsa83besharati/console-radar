@@ -37,3 +37,18 @@ export function isAllowedIncognito() {
     } catch { resolve(true); }
   });
 }
+
+/**
+ * Make a row expandable while remembering the open ids in `openSet`.
+ * The stream is rebuilt from scratch on every poll, so the open/closed
+ * state has to live in state (not just the DOM) or rows snap shut
+ * every few seconds.
+ */
+export function wireExpand(row, head, entryId, openSet) {
+  if (openSet.has(entryId)) row.classList.add('open');
+  head.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-act]')) return;
+    if (row.classList.toggle('open')) openSet.add(entryId);
+    else openSet.delete(entryId);
+  });
+}
