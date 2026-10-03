@@ -5,6 +5,22 @@
  * multi-format export (JSON / CSV / TXT / Markdown / HTML).
  */
 
+import { buildDocument } from './report.js';
+import {
+  GROUPS,
+  PIN_KEY, SNAP_KEY, THEME_KEY, IGNORE_KEY, SIDE_KEY
+} from './src/shared/constants.js';
+import {
+  escapeHtml, formatTime, badgeLabel, isNetwork,
+  groupOf, metaOf, normalizeTheme, sorted as sortedBy
+} from './src/shared/format.js';
+import {
+  escapeRe, compilePatterns, isIgnored as isEntryIgnored, readIgnoreRules
+} from './src/shared/ignore.js';
+import { prettyBody, toCurl as toCurlFor, canCurl } from './src/shared/curl.js';
+import { copyText, showAlert, hideAlert, isAllowedIncognito } from './src/shared/ui.js';
+import { slimEntry, syncExportCats as syncExportCatsFor } from './src/shared/export.js';
+
 const TABS = [
   { id: 'all', label: 'All events' },
   { id: 'errors', label: 'Errors' },
@@ -13,20 +29,6 @@ const TABS = [
   { id: 'sent', label: 'Network sent' },
   { id: 'received', label: 'Network received' }
 ];
-
-const THEMES = ['system', 'enterprise', 'enterprise-dark', 'contrast'];
-const PIN_KEY = 'cs_pinned_v1';
-const SNAP_KEY = 'cs_snapshots_v1';
-const THEME_KEY = 'cs_theme';
-const IGNORE_KEY = 'cs_ignore_v1';
-
-/** Map legacy playful theme values to the enterprise set. */
-function normalizeTheme(t) {
-  if (THEMES.includes(t)) return t;
-  if (t === 'dark' || t === 'dracula' || t === 'nord') return 'enterprise-dark';
-  if (t === 'light') return 'enterprise';
-  return 'system';
-}
 
 const state = {
   tabId: null,
@@ -63,42 +65,14 @@ const listEl = $('list');
 const pinnedListEl = $('pinnedList');
 const sideNavEl = $('sideNav');
 
+/* page-level adapters over the pure shared helpers
+   (they bind the shared functions to this page's state) */
+const isIgnored = (e) => isEntryIgnored(e, state.compiledIgnores);
+const sorted = (list) => sortedBy(list, state.sort);
+const toCurl = (e) => toCurlFor(e, state.entries);
+const syncExportCats = () => syncExportCatsFor(state.filter);
+
 /* ---------------- utils ---------------- */
-
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-}
-
-function formatTime(ts) {
-  try {
-    const d = new Date(ts);
-    const p = (n, l = 2) => String(n).padStart(l, '0');
-    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
-  } catch { return ''; }
-}
-
-function badgeLabel(e) {
-  if (e.category === 'error' || e.kind === 'network-error') return e.transport?.startsWith('webrequest') ? 'NET ERR' : (e.level || e.method || 'ERROR');
-  if (e.category === 'warning') return 'WARN';
-  if (e.category === 'network-sent') return e.method === 'SEND' || e.method === 'CONNECT' ? 'WS' : (e.method || 'SENT');
-  if (e.category === 'network-received') return e.method === 'MESSAGE' || e.method === 'CLOSE' ? 'WS' : String(e.status ?? 'NET');
-  return (e.level || e.category || 'LOG').toUpperCase();
-}
-
-function severityRank(e) {
-  if (e.category === 'error') return 0;
-  if (e.category === 'warning') return 1;
-  if (e.kind === 'resource-error' || e.kind === 'network-error') return 2;
-  if (e.category === 'info') return 3;
-  if (e.category === 'network-sent' || e.category === 'network-received') return 4;
-  return 5;
-}
-
-function isNetwork(e) {
-  return String(e.kind || '').startsWith('network') || e.kind === 'resource-error';
-}
 
 function matchesFilter(e, filter) {
   switch (filter) {
@@ -109,41 +83,6 @@ function matchesFilter(e, filter) {
     case 'received': return e.direction === 'received' && isNetwork(e);
     default: return true;
   }
-}
-
-const GROUPS = [
-  { id: 'errors', label: 'Errors' },
-  { id: 'warnings', label: 'Warnings' },
-  { id: 'logs', label: 'Logs & info' },
-  { id: 'network', label: 'Network' }
-];
-
-function groupOf(e) {
-  if (e.category === 'error' || e.kind === 'network-error' || e.kind === 'resource-error') return 'errors';
-  if (e.category === 'warning') return 'warnings';
-  if (e.category === 'network-sent' || e.category === 'network-received') return 'network';
-  return 'logs';
-}
-
-function sourceOf(e) {
-  if (e.filename) return `${e.filename}${e.lineno != null ? ':' + e.lineno : ''}${e.colno != null ? ':' + e.colno : ''}`;
-  const u = e.url || e.pageUrl || '';
-  return u ? String(u).replace(/^https?:\/\//, '').slice(0, 90) : '';
-}
-
-function metaOf(e) {
-  const bits = [];
-  if (isNetwork(e)) {
-    const parts = [];
-    if (e.method) parts.push(String(e.method).toUpperCase());
-    if (e.status !== undefined && e.status !== null && e.status !== '') parts.push(String(e.status) + (e.statusText ? ` ${e.statusText}` : ''));
-    if (e.durationMs !== undefined && e.durationMs !== null) parts.push(`${e.durationMs} ms`);
-    if (parts.length) bits.push(parts.join(' · '));
-  }
-  const src = sourceOf(e);
-  if (src) bits.push(src);
-  if (e.isTopFrame === false) bits.push('iframe');
-  return bits;
 }
 
 function queryMatcher() {
@@ -170,43 +109,14 @@ function hay(e) {
     .filter(Boolean).map(String).join('\n');
 }
 
-/* ---------------- ignore rules ---------------- */
-
-function escapeRe(s) {
-  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function compilePatterns(list) {
-  const out = [];
-  for (const p of Array.isArray(list) ? list : []) {
-    const src = String(p || '').trim();
-    if (!src) continue;
-    try { out.push(new RegExp(src, 'i')); } catch { /* invalid regex: skip */ }
-  }
-  return out;
-}
-
 function currentIgnorePatterns() {
   const site = (state.ignore.sites && state.ignore.sites[state.host]) || [];
   return [...(state.ignore.global || []), ...site];
 }
 
-function isIgnored(e) {
-  if (state.compiledIgnores.length === 0) return false;
-  const text = [e.preview, e.message, e.url, e.stack, e.pageUrl]
-    .filter(Boolean).map(String).join('\n');
-  if (!text) return false;
-  return state.compiledIgnores.some((re) => re.test(text));
-}
-
 async function loadIgnoreRules() {
   try {
-    const stored = await chrome.storage.sync.get({ [IGNORE_KEY]: { global: [], sites: {} } });
-    const v = stored[IGNORE_KEY] || {};
-    state.ignore = {
-      global: Array.isArray(v.global) ? v.global : [],
-      sites: v.sites && typeof v.sites === 'object' ? v.sites : {}
-    };
+    state.ignore = await readIgnoreRules();
   } catch { state.ignore = { global: [], sites: {} }; }
   state.compiledIgnores = compilePatterns(currentIgnorePatterns());
 }
@@ -223,14 +133,6 @@ function baseVisible(source) {
     (!state.onlyTop || e.isTopFrame !== false));
 }
 
-function sorted(list) {
-  const arr = [...list];
-  if (state.sort === 'oldest') arr.sort((a, b) => a.timestamp - b.timestamp);
-  else if (state.sort === 'severity') arr.sort((a, b) => severityRank(a) - severityRank(b) || b.timestamp - a.timestamp);
-  else arr.sort((a, b) => b.timestamp - a.timestamp);
-  return arr;
-}
-
 /** Group by category + normalized preview for the "Group similar" mode. */
 function groupEntries(list) {
   if (!state.groupSimilar) return list.map((e) => ({ key: e.id, items: [e] }));
@@ -245,29 +147,6 @@ function groupEntries(list) {
 }
 
 /* ---------------- theme ---------------- */
-
-function showAlert(html) {
-  const b = $('alertBanner');
-  if (!b) return;
-  b.innerHTML = html;
-  b.classList.add('show');
-  const act = $('alertAction');
-  if (act) act.addEventListener('click', () => { void chrome.tabs.create({ url: 'chrome://extensions' }).catch(() => {}); });
-}
-
-function hideAlert() {
-  const b = $('alertBanner');
-  if (b) { b.classList.remove('show'); b.innerHTML = ''; }
-}
-
-function isAllowedIncognito() {
-  return new Promise((resolve) => {
-    try {
-      if (!chrome.extension || typeof chrome.extension.isAllowedIncognitoAccess !== 'function') { resolve(true); return; }
-      chrome.extension.isAllowedIncognitoAccess((allowed) => resolve(allowed === true));
-    } catch { resolve(true); }
-  });
-}
 
 function blockIncognitoUi() {
   state.incognitoBlocked = true;
@@ -478,54 +357,6 @@ function renderSideNav(c) {
 }
 
 /* ---------------- row rendering ---------------- */
-
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); } catch { /* ignore */ }
-    ta.remove();
-  }
-}
-
-function prettyBody(s) {
-  if (typeof s !== 'string') return s;
-  const t = s.trim();
-  if (!t.startsWith('{') && !t.startsWith('[')) return s;
-  try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return s; }
-}
-
-function toCurl(e) {
-  const sent = e.direction === 'sent'
-    ? e
-    : state.entries.find((x) => x.requestId && x.requestId === e.requestId && x.direction === 'sent');
-  const src = sent || e;
-  const method = String(src.method || 'GET').toUpperCase();
-  const url = String(src.url || e.url || '');
-  if (!url) return '';
-  const q = (s) => String(s).replace(/'/g, `'\\''`);
-  const parts = [];
-  if (method !== 'GET') parts.push(`-X ${method}`);
-  parts.push(`'${q(url)}'`);
-  const headers = src.requestHeaders && typeof src.requestHeaders === 'object' ? src.requestHeaders : {};
-  for (const [k, v] of Object.entries(headers)) {
-    if (v == null || v === '' || String(k).startsWith(':')) continue;
-    parts.push(`-H '${q(k)}: ${q(v)}'`);
-  }
-  const body = typeof src.requestBodyPreview === 'string' ? src.requestBodyPreview : '';
-  if (body && method !== 'GET' && !body.startsWith('[')) parts.push(`--data-raw '${q(body)}'`);
-  return `curl ${parts.join(' \\\n  ')}`;
-}
-
-function canCurl(e) {
-  return isNetwork(e) && !!e.url && !!e.method &&
-    !String(e.transport || '').includes('websocket') &&
-    !['SEND', 'MESSAGE', 'CLOSE', 'ERROR', 'CONNECT'].includes(String(e.method).toUpperCase());
-}
 
 function detailHtml(e) {
   const kv = [];
@@ -1101,33 +932,9 @@ function toMarkdown(entries) {
 
 /* ---- category picker + report data ---- */
 
-const FILTER_GROUPS = { errors: ['errors'], warnings: ['warnings'], logs: ['logs'], sent: ['network'], received: ['network'] };
-
 function selectedExportEntries() {
   const cats = new Set([...document.querySelectorAll('#exportMenu .exp-cat:checked')].map((c) => c.value));
   return visibleForExport().filter((e) => cats.has(groupOf(e)));
-}
-
-function syncExportCats() {
-  const only = FILTER_GROUPS[state.filter] || null;
-  document.querySelectorAll('#exportMenu .exp-cat').forEach((c) => { c.checked = !only || only.includes(c.value); });
-}
-
-function slimEntry(e) {
-  return {
-    t: e.timestamp,
-    label: badgeLabel(e),
-    group: groupOf(e),
-    msg: String(e.preview || e.message || '').slice(0, 2000),
-    url: e.url || '',
-    src: sourceOf(e),
-    method: e.method || '',
-    status: e.status,
-    statusText: e.statusText || '',
-    dur: e.durationMs,
-    top: e.isTopFrame,
-    stack: e.stack ? String(e.stack).slice(0, 4000) : ''
-  };
 }
 
 function reportData(entries) {
@@ -1147,7 +954,7 @@ async function openReport(entries) {
     await chrome.storage.session.set({ reportData: reportData(entries) });
     await chrome.tabs.create({ url: chrome.runtime.getURL('report.html') });
   } catch {
-    download(`console-radar-tab-${state.tabId ?? 'snap'}.html`, window.CRReport.buildDocument(reportData(entries)), 'text/html');
+    download(`console-radar-tab-${state.tabId ?? 'snap'}.html`, buildDocument(reportData(entries)), 'text/html');
   }
 }
 
@@ -1171,7 +978,7 @@ function doExport(fmt) {
   else if (fmt === 'csv') download(`${base}.csv`, toCsv(entries), 'text/csv');
   else if (fmt === 'txt') download(`${base}.txt`, toTxt(entries), 'text/plain');
   else if (fmt === 'md') download(`${base}.md`, toMarkdown(entries), 'text/markdown');
-  else download(`${base}.html`, window.CRReport.buildDocument(reportData(entries)), 'text/html');
+  else download(`${base}.html`, buildDocument(reportData(entries)), 'text/html');
 }
 
 /* ---------------- snapshots ---------------- */
@@ -1420,7 +1227,6 @@ exportMenu.addEventListener('click', (ev) => {
 document.addEventListener('click', closeExportMenu);
 
 /* Sidebar collapse (persisted) */
-const SIDE_KEY = 'cs_side_collapsed';
 function applySide(collapsed) {
   document.querySelector('.cs-app').classList.toggle('side-collapsed', collapsed);
   const b = $('sideToggle');

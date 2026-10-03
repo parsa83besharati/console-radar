@@ -1,10 +1,14 @@
 /* Console Radar — colorful HTML/PDF report builder.
-   Classic script: exposes window.CRReport for popup/panel exports,
-   and self-renders report.html when #reportRoot is present. */
-(function () {
-  'use strict';
+   ES module: exports buildBody/buildDocument/REPORT_CSS for
+   popup/panel exports, and self-renders report.html when
+   #reportRoot is present. */
 
-  const CAT = {
+import { escapeHtml, formatTime } from './src/shared/format.js';
+
+const esc = escapeHtml;
+const fmtTime = formatTime;
+
+const CAT = {
     errors: { label: 'Errors', color: '#d92d20', soft: '#fee4e2' },
     warnings: { label: 'Warnings', color: '#dc6803', soft: '#fef0c7' },
     logs: { label: 'Logs & info', color: '#1570ef', soft: '#dbeafe' },
@@ -72,18 +76,6 @@ body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe U
   .rp-stack { color: #0f172a; background: #f1f5f9; border: 1px solid #cbd5e1; }
 }
 `;
-
-  function esc(s) {
-    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
-  function fmtTime(t) {
-    try {
-      const d = new Date(t);
-      const p = (n, l = 2) => String(n).padStart(l, '0');
-      return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
-    } catch { return ''; }
-  }
 
   function groupOf(e) {
     if (e.group && CAT[e.group]) return e.group;
@@ -169,28 +161,27 @@ body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe U
       `<body>${buildBody(data)}</body></html>`;
   }
 
-  window.CRReport = { buildBody, buildDocument, REPORT_CSS };
+export { buildBody, buildDocument, REPORT_CSS };
 
-  /* report.html page bootstrap */
-  if (typeof document !== 'undefined' && document.getElementById('reportRoot')) {
-    const styleEl = document.getElementById('rpStyle');
-    if (styleEl) styleEl.textContent = REPORT_CSS;
-    (async () => {
-      const root = document.getElementById('reportRoot');
-      try {
-        const got = await chrome.storage.session.get('reportData');
-        const data = got && got.reportData;
-        if (!data || !Array.isArray(data.entries)) throw new Error('no report data');
-        root.innerHTML = buildBody(data);
-        document.title = `Console Radar report${data.site ? ` — ${data.site}` : ''}`;
-        const cnt = document.getElementById('rpCount');
-        if (cnt) cnt.textContent = `${data.entries.length} of ${data.total || data.entries.length} entries`;
-        try { await chrome.storage.session.remove('reportData'); } catch { /* ignore */ }
-      } catch {
-        root.innerHTML = `<div class="rp"><p class="rp-note">No report data found — export again from Console Radar: <b>Export → PDF / print…</b></p></div>`;
-      }
-      const btn = document.getElementById('rpPrint');
-      if (btn) btn.addEventListener('click', () => window.print());
-    })();
-  }
-})();
+/* report.html page bootstrap */
+if (typeof document !== 'undefined' && document.getElementById('reportRoot')) {
+  const styleEl = document.getElementById('rpStyle');
+  if (styleEl) styleEl.textContent = REPORT_CSS;
+  (async () => {
+    const root = document.getElementById('reportRoot');
+    try {
+      const got = await chrome.storage.session.get('reportData');
+      const data = got && got.reportData;
+      if (!data || !Array.isArray(data.entries)) throw new Error('no report data');
+      root.innerHTML = buildBody(data);
+      document.title = `Console Radar report${data.site ? ` — ${data.site}` : ''}`;
+      const cnt = document.getElementById('rpCount');
+      if (cnt) cnt.textContent = `${data.entries.length} of ${data.total || data.entries.length} entries`;
+      try { await chrome.storage.session.remove('reportData'); } catch { /* ignore */ }
+    } catch {
+      root.innerHTML = `<div class="rp"><p class="rp-note">No report data found — export again from Console Radar: <b>Export → PDF / print…</b></p></div>`;
+    }
+    const btn = document.getElementById('rpPrint');
+    if (btn) btn.addEventListener('click', () => window.print());
+  })();
+}

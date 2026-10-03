@@ -4,23 +4,21 @@
  * buffer size, and danger-zone wipe for pins/snapshots.
  */
 
+import {
+  PIN_KEY, SNAP_KEY, THEME_KEY, IGNORE_KEY, TRUSTED_KEY,
+  DEFAULT_MAX_BUFFER, MAX_BUFFER_HARD_CAP
+} from './src/shared/constants.js';
+import { normalizeTheme } from './src/shared/format.js';
+
 const input = document.getElementById('maxBuffer');
 const themeSel = document.getElementById('theme');
 const status = document.getElementById('status');
 const trustList = document.getElementById('trustList');
 const trustStatus = document.getElementById('trustStatus');
 
-const THEMES = ['system', 'enterprise', 'enterprise-dark', 'contrast'];
 const MIN = 50;
-const MAX = 10000;
-const DEFAULT = 1000;
-
-function normalizeTheme(t) {
-  if (THEMES.includes(t)) return t;
-  if (t === 'dark' || t === 'dracula' || t === 'nord') return 'enterprise-dark';
-  if (t === 'light') return 'enterprise';
-  return 'system';
-}
+const MAX = MAX_BUFFER_HARD_CAP;
+const DEFAULT = DEFAULT_MAX_BUFFER;
 
 function applyTheme(t) {
   const theme = normalizeTheme(t);
@@ -39,8 +37,8 @@ async function renderTrusted() {
     const res = await chrome.runtime.sendMessage({ type: 'CONSOLE_SCOPE_TRUSTED' }).catch(() => null);
     if (res && res.ok) hosts = res.trustedHosts || [];
     else {
-      const stored = await chrome.storage.sync.get({ cs_trusted_hosts: [] });
-      hosts = Array.isArray(stored.cs_trusted_hosts) ? stored.cs_trusted_hosts : [];
+      const stored = await chrome.storage.sync.get({ [TRUSTED_KEY]: [] });
+      hosts = Array.isArray(stored[TRUSTED_KEY]) ? stored[TRUSTED_KEY] : [];
     }
   } catch {
     hosts = [];
@@ -72,10 +70,10 @@ async function renderTrusted() {
 }
 
 try {
-  const stored = await chrome.storage.sync.get({ maxBufferSize: DEFAULT, cs_theme: 'system' });
+  const stored = await chrome.storage.sync.get({ maxBufferSize: DEFAULT, [THEME_KEY]: 'system' });
   const n = Number(stored.maxBufferSize);
   input.value = String(Number.isFinite(n) ? Math.min(Math.max(Math.floor(n), MIN), MAX) : DEFAULT);
-  themeSel.value = normalizeTheme(stored.cs_theme || 'system');
+  themeSel.value = normalizeTheme(stored[THEME_KEY] || 'system');
   applyTheme(themeSel.value);
 } catch {
   input.value = String(DEFAULT);
@@ -108,7 +106,6 @@ incogOpen.addEventListener('click', () => {
 themeSel.addEventListener('change', () => applyTheme(themeSel.value));
 
 /* Global ignore rules (per-site rules live in the panel drawer). */
-const IGNORE_KEY = 'cs_ignore_v1';
 const ignoreTa = document.getElementById('ignoreGlobal');
 const ignoreStatus = document.getElementById('ignoreStatus');
 try {
@@ -150,7 +147,7 @@ document.getElementById('save').addEventListener('click', async () => {
   }
   input.value = String(n);
   try {
-    await chrome.storage.sync.set({ maxBufferSize: n, cs_theme: normalizeTheme(themeSel.value) });
+    await chrome.storage.sync.set({ maxBufferSize: n, [THEME_KEY]: normalizeTheme(themeSel.value) });
     applyTheme(themeSel.value);
     show(`Saved — buffer ${n}, theme ${normalizeTheme(themeSel.value)}.`);
   } catch {
@@ -160,7 +157,7 @@ document.getElementById('save').addEventListener('click', async () => {
 
 document.getElementById('wipe').addEventListener('click', async () => {
   try {
-    await chrome.storage.local.remove(['cs_pinned_v1', 'cs_snapshots_v1']);
+    await chrome.storage.local.remove([PIN_KEY, SNAP_KEY]);
     show('Locked entries and snapshots deleted.');
   } catch {
     show('Could not wipe local data.');

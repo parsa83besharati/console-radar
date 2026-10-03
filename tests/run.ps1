@@ -28,7 +28,7 @@ function Run-Case($name, $htmlPath, $query, $budget) {
 
 # --- panel (standalone mode needs ?tab=) ---
 $h = Get-Content -Raw (Join-Path $dir 'panel.html')
-$h = $h -replace '<script src="report.js"></script>', '<script src="report.js"></script><script src="tests/mock-chrome.js"></script>'
+$h = $h -replace '<script src="panel.js" type="module"></script>', '<script src="tests/mock-chrome.js"></script><script src="panel.js" type="module"></script>'
 $h = $h -replace '</body>', '<script src="tests/cases/panel.test.js"></script></body>'
 $syn = Join-Path $dir '.syn-panel.html'
 Set-Content -Path $syn -Value $h
@@ -36,7 +36,7 @@ Run-Case 'panel' $syn '?tab=123' 30000
 
 # --- popup ---
 $h = Get-Content -Raw (Join-Path $dir 'popup.html')
-$h = $h -replace '<script src="report.js"></script>', '<script src="report.js"></script><script src="tests/mock-chrome.js"></script>'
+$h = $h -replace '<script src="popup.js" type="module"></script>', '<script src="tests/mock-chrome.js"></script><script src="popup.js" type="module"></script>'
 $h = $h -replace '</body>', '<script src="tests/cases/popup.test.js"></script></body>'
 $syn = Join-Path $dir '.syn-popup.html'
 Set-Content -Path $syn -Value $h
@@ -63,7 +63,7 @@ Run-Case 'background' $syn '' 15000
 # --- module import smoke (injected + report) ---
 $body = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
 $body += '<script src="tests/mock-chrome.js"></script>'
-$body += '<script src="tests/cases/imports.test.js"></script>'
+$body += '<script type="module" src="tests/cases/imports.test.js"></script>'
 $body += '</body></html>'
 $syn = Join-Path $dir '.syn-imports.html'
 Set-Content -Path $syn -Value $body

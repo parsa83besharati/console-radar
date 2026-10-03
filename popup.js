@@ -4,6 +4,22 @@
  * grouping, pause, and multi-format export.
  */
 
+import { buildDocument } from './report.js';
+import {
+  GROUPS,
+  PIN_KEY, THEME_KEY, IGNORE_KEY
+} from './src/shared/constants.js';
+import {
+  escapeHtml, formatTime, badgeLabel, isNetwork,
+  groupOf, metaOf, normalizeTheme, sorted as sortedBy
+} from './src/shared/format.js';
+import {
+  escapeRe, compilePatterns, isIgnored as isEntryIgnored, readIgnoreRules
+} from './src/shared/ignore.js';
+import { prettyBody, toCurl as toCurlFor, canCurl } from './src/shared/curl.js';
+import { copyText, showAlert, hideAlert, isAllowedIncognito } from './src/shared/ui.js';
+import { slimEntry, syncExportCats as syncExportCatsFor } from './src/shared/export.js';
+
 const TABS = [
   { id: 'all', label: 'All' },
   { id: 'errors', label: 'Errors' },
@@ -12,18 +28,6 @@ const TABS = [
   { id: 'sent', label: 'Sent' },
   { id: 'received', label: 'Received' }
 ];
-
-const THEMES = ['system', 'enterprise', 'enterprise-dark', 'contrast'];
-const PIN_KEY = 'cs_pinned_v1';
-const THEME_KEY = 'cs_theme';
-const IGNORE_KEY = 'cs_ignore_v1';
-
-function normalizeTheme(t) {
-  if (THEMES.includes(t)) return t;
-  if (t === 'dark' || t === 'dracula' || t === 'nord') return 'enterprise-dark';
-  if (t === 'light') return 'enterprise';
-  return 'system';
-}
 
 const state = {
   tabId: null,
@@ -59,49 +63,12 @@ const countsEl = $('counts');
 const meterEl = $('meter');
 const searchEl = $('search');
 
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[c]));
-}
-
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); } catch { /* ignore */ }
-    ta.remove();
-  }
-}
-
-function formatTime(ts) {
-  try {
-    const d = new Date(ts);
-    const p = (n, l = 2) => String(n).padStart(l, '0');
-    return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
-  } catch { return ''; }
-}
-
-function badgeLabel(e) {
-  if (e.category === 'error' || e.kind === 'network-error') return e.transport?.startsWith('webrequest') ? 'NET ERR' : (e.level || e.method || 'ERROR');
-  if (e.category === 'warning') return 'WARN';
-  if (e.category === 'network-sent') return e.method === 'SEND' || e.method === 'CONNECT' ? 'WS' : (e.method || 'SENT');
-  if (e.category === 'network-received') return e.method === 'MESSAGE' || e.method === 'CLOSE' ? 'WS' : String(e.status ?? 'NET');
-  return (e.level || e.category || 'LOG').toUpperCase();
-}
-
-function severityRank(e) {
-  if (e.category === 'error') return 0;
-  if (e.category === 'warning') return 1;
-  if (e.kind === 'resource-error' || e.kind === 'network-error') return 2;
-  if (e.category === 'info') return 3;
-  if (e.category === 'network-sent' || e.category === 'network-received') return 4;
-  return 5;
-}
+/* page-level adapters over the pure shared helpers
+   (they bind the shared functions to this page's state) */
+const isIgnored = (e) => isEntryIgnored(e, state.compiledIgnores);
+const sorted = (list) => sortedBy(list, state.sort);
+const toCurl = (e) => toCurlFor(e, state.entries);
+const syncExportCats = () => syncExportCatsFor(state.filter);
 
 function matchesFilter(e, filter) {
   switch (filter) {
@@ -112,45 +79,6 @@ function matchesFilter(e, filter) {
     case 'received': return e.direction === 'received' && (String(e.kind || '').startsWith('network') || e.kind === 'resource-error');
     default: return true;
   }
-}
-
-function isNetwork(e) {
-  return String(e.kind || '').startsWith('network') || e.kind === 'resource-error';
-}
-
-const GROUPS = [
-  { id: 'errors', label: 'Errors' },
-  { id: 'warnings', label: 'Warnings' },
-  { id: 'logs', label: 'Logs & info' },
-  { id: 'network', label: 'Network' }
-];
-
-function groupOf(e) {
-  if (e.category === 'error' || e.kind === 'network-error' || e.kind === 'resource-error') return 'errors';
-  if (e.category === 'warning') return 'warnings';
-  if (e.category === 'network-sent' || e.category === 'network-received') return 'network';
-  return 'logs';
-}
-
-function sourceOf(e) {
-  if (e.filename) return `${e.filename}${e.lineno != null ? ':' + e.lineno : ''}${e.colno != null ? ':' + e.colno : ''}`;
-  const u = e.url || e.pageUrl || '';
-  return u ? String(u).replace(/^https?:\/\//, '').slice(0, 90) : '';
-}
-
-function metaOf(e) {
-  const bits = [];
-  if (isNetwork(e)) {
-    const parts = [];
-    if (e.method) parts.push(String(e.method).toUpperCase());
-    if (e.status !== undefined && e.status !== null && e.status !== '') parts.push(String(e.status) + (e.statusText ? ` ${e.statusText}` : ''));
-    if (e.durationMs !== undefined && e.durationMs !== null) parts.push(`${e.durationMs} ms`);
-    if (parts.length) bits.push(parts.join(' · '));
-  }
-  const src = sourceOf(e);
-  if (src) bits.push(src);
-  if (e.isTopFrame === false) bits.push('iframe');
-  return bits;
 }
 
 function matchQuery(e) {
@@ -171,51 +99,16 @@ function hay(e) {
 }
 
 /* ignore rules */
-function escapeRe(s) {
-  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function compilePatterns(list) {
-  const out = [];
-  for (const p of Array.isArray(list) ? list : []) {
-    const src = String(p || '').trim();
-    if (!src) continue;
-    try { out.push(new RegExp(src, 'i')); } catch { /* invalid regex: skip */ }
-  }
-  return out;
-}
-
-function isIgnored(e) {
-  if (state.compiledIgnores.length === 0) return false;
-  const text = [e.preview, e.message, e.url, e.stack, e.pageUrl]
-    .filter(Boolean).map(String).join('\n');
-  if (!text) return false;
-  return state.compiledIgnores.some((re) => re.test(text));
-}
-
-async function loadIgnoreRules() {
-  try {
-    const stored = await chrome.storage.sync.get({ [IGNORE_KEY]: { global: [], sites: {} } });
-    const v = stored[IGNORE_KEY] || {};
-    state.ignore = {
-      global: Array.isArray(v.global) ? v.global : [],
-      sites: v.sites && typeof v.sites === 'object' ? v.sites : {}
-    };
-  } catch { state.ignore = { global: [], sites: {} }; }
-  recompileIgnores();
-}
-
 function recompileIgnores() {
   const site = (state.ignore.sites && state.ignore.sites[state.host]) || [];
   state.compiledIgnores = compilePatterns([...(state.ignore.global || []), ...site]);
 }
 
-function sorted(list) {
-  const arr = [...list];
-  if (state.sort === 'oldest') arr.sort((a, b) => a.timestamp - b.timestamp);
-  else if (state.sort === 'severity') arr.sort((a, b) => severityRank(a) - severityRank(b) || b.timestamp - a.timestamp);
-  else arr.sort((a, b) => b.timestamp - a.timestamp);
-  return arr;
+async function loadIgnoreRules() {
+  try {
+    state.ignore = await readIgnoreRules();
+  } catch { state.ignore = { global: [], sites: {} }; }
+  recompileIgnores();
 }
 
 function grouped(list) {
@@ -239,29 +132,6 @@ function applyTheme(t) {
 }
 
 /* notices + incognito */
-function showAlert(html) {
-  const b = $('alertBanner');
-  if (!b) return;
-  b.innerHTML = html;
-  b.classList.add('show');
-  const act = $('alertAction');
-  if (act) act.addEventListener('click', () => { void chrome.tabs.create({ url: 'chrome://extensions' }).catch(() => {}); });
-}
-
-function hideAlert() {
-  const b = $('alertBanner');
-  if (b) { b.classList.remove('show'); b.innerHTML = ''; }
-}
-
-function isAllowedIncognito() {
-  return new Promise((resolve) => {
-    try {
-      if (!chrome.extension || typeof chrome.extension.isAllowedIncognitoAccess !== 'function') { resolve(true); return; }
-      chrome.extension.isAllowedIncognitoAccess((allowed) => resolve(allowed === true));
-    } catch { resolve(true); }
-  });
-}
-
 function blockIncognitoUi() {
   state.incognitoBlocked = true;
   showAlert('Blocked in Incognito — allow it first: open <b>chrome://extensions</b>, click <b>Console Radar</b>, switch on <b>“Allow in Incognito”</b>. <button class="cs-btn small" id="alertAction" type="button">Open extensions</button>');
@@ -387,41 +257,6 @@ function renderTabs(c) {
 }
 
 /* rows */
-function prettyBody(s) {
-  if (typeof s !== 'string') return s;
-  const t = s.trim();
-  if (!t.startsWith('{') && !t.startsWith('[')) return s;
-  try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return s; }
-}
-
-function toCurl(e) {
-  const sent = e.direction === 'sent'
-    ? e
-    : state.entries.find((x) => x.requestId && x.requestId === e.requestId && x.direction === 'sent');
-  const src = sent || e;
-  const method = String(src.method || 'GET').toUpperCase();
-  const url = String(src.url || e.url || '');
-  if (!url) return '';
-  const q = (s) => String(s).replace(/'/g, `'\\''`);
-  const parts = [];
-  if (method !== 'GET') parts.push(`-X ${method}`);
-  parts.push(`'${q(url)}'`);
-  const headers = src.requestHeaders && typeof src.requestHeaders === 'object' ? src.requestHeaders : {};
-  for (const [k, v] of Object.entries(headers)) {
-    if (v == null || v === '' || String(k).startsWith(':')) continue;
-    parts.push(`-H '${q(k)}: ${q(v)}'`);
-  }
-  const body = typeof src.requestBodyPreview === 'string' ? src.requestBodyPreview : '';
-  if (body && method !== 'GET' && !body.startsWith('[')) parts.push(`--data-raw '${q(body)}'`);
-  return `curl ${parts.join(' \\\n  ')}`;
-}
-
-function canCurl(e) {
-  return isNetwork(e) && !!e.url && !!e.method &&
-    !String(e.transport || '').includes('websocket') &&
-    !['SEND', 'MESSAGE', 'CLOSE', 'ERROR', 'CONNECT'].includes(String(e.method).toUpperCase());
-}
-
 function detailHtml(e) {
   const rows = [];
   if (e.url) rows.push(['URL', String(e.url).slice(0, 1000)]);
@@ -760,7 +595,7 @@ function refresh() {
 
 /* export */
 function exportText(entries, fmt) {
-  if (fmt === 'html') return { text: window.CRReport.buildDocument(reportData(entries)), mime: 'text/html', ext: 'html' };
+  if (fmt === 'html') return { text: buildDocument(reportData(entries)), mime: 'text/html', ext: 'html' };
   if (fmt === 'json') return { text: JSON.stringify(entries, null, 2), mime: 'application/json', ext: 'json' };
   if (fmt === 'csv') {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -816,33 +651,9 @@ function exportText(entries, fmt) {
   return { text: JSON.stringify(entries, null, 2), mime: 'application/json', ext: 'json' };
 }
 
-const FILTER_GROUPS = { errors: ['errors'], warnings: ['warnings'], logs: ['logs'], sent: ['network'], received: ['network'] };
-
 function selectedExportEntries() {
   const cats = new Set([...document.querySelectorAll('#exportMenu .exp-cat:checked')].map((c) => c.value));
   return sorted(visible([...state.pinned, ...state.entries])).filter((e) => cats.has(groupOf(e)));
-}
-
-function syncExportCats() {
-  const only = FILTER_GROUPS[state.filter] || null;
-  document.querySelectorAll('#exportMenu .exp-cat').forEach((c) => { c.checked = !only || only.includes(c.value); });
-}
-
-function slimEntry(e) {
-  return {
-    t: e.timestamp,
-    label: badgeLabel(e),
-    group: groupOf(e),
-    msg: String(e.preview || e.message || '').slice(0, 2000),
-    url: e.url || '',
-    src: sourceOf(e),
-    method: e.method || '',
-    status: e.status,
-    statusText: e.statusText || '',
-    dur: e.durationMs,
-    top: e.isTopFrame,
-    stack: e.stack ? String(e.stack).slice(0, 4000) : ''
-  };
 }
 
 function reportData(entries) {
@@ -862,7 +673,7 @@ async function openReport(entries) {
     await chrome.storage.session.set({ reportData: reportData(entries) });
     await chrome.tabs.create({ url: chrome.runtime.getURL('report.html') });
   } catch {
-    download(`console-radar-tab-${state.tabId ?? 'unknown'}.html`, window.CRReport.buildDocument(reportData(entries)), 'text/html');
+    download(`console-radar-tab-${state.tabId ?? 'unknown'}.html`, buildDocument(reportData(entries)), 'text/html');
   }
 }
 
