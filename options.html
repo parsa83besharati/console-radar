@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Console Radar — Options</title>
+  <link rel="icon" type="image/png" href="icons/icon-32.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="cs-options">
+    <div class="cs-page-head">
+      <div>
+        <h1>Console Radar</h1>
+        <div class="cs-snap-meta">Settings — popup, DevTools panel, and options page</div>
+      </div>
+    </div>
+
+    <div class="cs-card">
+      <h2>Monitoring defaults</h2>
+      <p>Capture is <strong>off by default</strong> for every tab. Nothing is collected, stored, or badged until you switch monitoring on for that tab. Sites listed below are auto-enabled on visit (“Always on for this site”).</p>
+      <div class="cs-status" id="incogStatus" aria-live="polite"></div>
+      <button class="cs-btn small" id="incogOpen" type="button" style="margin-top:6px;">Open chrome://extensions</button>
+      <div id="trustList"></div>
+      <div class="cs-status" id="trustStatus" aria-live="polite"></div>
+    </div>
+
+    <div class="cs-card">
+      <h2>Appearance</h2>
+      <label for="theme">Color theme</label>
+      <select class="cs-select" id="theme">
+        <option value="system">System</option>
+        <option value="enterprise">Light</option>
+        <option value="enterprise-dark">Dark</option>
+        <option value="contrast">High contrast</option>
+      </select>
+    </div>
+
+    <div class="cs-card">
+      <h2>Buffer</h2>
+      <label for="maxBuffer">Max entries kept per tab (50 – 10000)</label>
+      <input id="maxBuffer" type="number" min="50" max="10000" step="50" />
+      <p>Buffers are per-tab, reset on navigation, and mirrored to session storage. Locked entries are stored separately.</p>
+      <div class="cs-status" id="status" aria-live="polite"></div>
+    </div>
+
+    <div class="cs-card">
+      <h2>Data</h2>
+      <p>Locked entries and snapshots live in local storage on this device only.</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="cs-btn primary" id="save" type="button">Save settings</button>
+        <button class="cs-btn danger" id="wipe" type="button">Delete locked entries &amp; snapshots</button>
+      </div>
+    </div>
+  </main>
+  <script src="options.js" type="module"></script>
+</body>
+</html>

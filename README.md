@@ -1,0 +1,164 @@
+# console-radar
+
+Enterprise console + network monitor for the active tab. Captures `console.*`
+output, uncaught JS errors, and sent/received network messages (fetch, XHR,
+WebSocket) in a sidebar DevTools panel and toolbar popup with live counts,
+lock, snapshots, and multi-format export.
+
+> **Off by default.** Nothing is captured, stored, or badged until you switch
+> monitoring **on** for the tab. Optionally trust a site (“Always on for this
+> site”) to auto-enable it on future visits. Manage trusted sites in Options.
+
+## Features
+
+- **Console capture** — `log`, `info`, `warn`, `error`, `debug` with argument
+  previews, plus `window.onerror` / `unhandledrejection` with stack traces.
+- **Network sent & received** — fetch and XHR method/URL/headers/body preview,
+  response status, duration, and body preview; WebSocket connects, sends,
+  receives, errors, and closes.
+- **Failed requests** — page-level failures plus `chrome.webRequest`
+  coverage for blocked resources and HTTP 4xx/5xx (non-XHR noise filtered to
+  avoid duplicates).
+- **Color themes** — Enterprise light (default), Enterprise dark, System,
+  High-contrast. Switch live from the header or set a default in Options.
+- **Enterprise layout** — navy sidebar navigation with live counts (errors,
+  warnings, logs, net sent/received, locked), category-grouped two-line event
+  cards, a collapsible sidebar (**«/»**) for maximum stream height, and a
+  status-bar footer.
+- **Full view (full-height mode)** — **Full view ↗** (popup and panel topbars)
+  opens the panel as a normal browser tab monitoring the same tab, so the
+  stream gets the whole window height instead of a DevTools pane or the 600px
+  popup cap. The DevTools panel itself is as tall as the DevTools pane — drag
+  its edge or undock DevTools to grow it.
+- **Errors & warnings with detail** — dedicated filter tabs, severity meter,
+  per-entry timestamps, color coding, and expandable detail (overview fields,
+  stack trace, sent/received payloads, arguments, full JSON) each with a
+  **Copy** button. **Group similar** collapses duplicates into `×N` rows.
+- **Lock (pin)** — star any row to lock it. Locked entries live in their own
+  section, survive **Clear** and page reloads (stored in
+  `chrome.storage.local`), and can be filtered with **Locked only**.
+- **Reorder** — sort the stream by Newest / Oldest / Severity. Reorder locked
+  entries manually with ↑/↓ buttons or **drag-and-drop**; order persists.
+- **Pause** — freeze the live stream; incoming events are held with a counter
+  and merged on resume.
+- **Save (snapshots)** — save the current filtered view under a name (up to 20
+  snapshots, 500 entries each). View/restore, download as JSON, or delete from
+  the Snapshots drawer.
+- **Export with category picker** — JSON, CSV, TXT log, Markdown, a colorful
+  standalone **HTML report**, and **PDF via print** (opens a print-optimized
+  report tab → Print / Save as PDF). The export menu lets you tick exactly
+  which categories (Errors / Warnings / Logs & info / Network) to include;
+  exports otherwise respect the current filter/search/sort (and snapshot view).
+- **Search+** — plain multi-token search plus **Regex** mode (`/pattern/` or
+  the Regex checkbox) across preview, message, URL, stack, and payloads.
+- **Live badge** — extension icon shows errors + warnings for the active tab.
+- **Per-tab memory buffer** — logs reset on navigation, trimmed to a
+  configurable max size (Options page, default 1000, cap 10000), mirrored to
+  `chrome.storage.session` so worker restarts don't lose data.
+- **Edge cases** — reloads, tab closes, multiple tabs, iframes (tagged + top
+  frame filter), SPA soft-navigations, circular payloads, CSP-safe injection,
+  hooks that never throw into the page.
+
+## Installation (load unpacked in Chrome / Edge)
+
+1. Clone or download this folder.
+2. Open `chrome://extensions` (or `edge://extensions`).
+3. Enable **Developer mode**.
+4. Click **Load unpacked** and select the `console-radar` folder
+   (the one containing `manifest.json`).
+5. Visit any webpage, then:
+   - click the **Console Radar** toolbar icon for the compact popup, or
+   - open DevTools (`F12`) → **Console Radar** tab for the full panel.
+
+No build step or dependencies required — vanilla HTML/CSS/JS only.
+
+### Incognito
+
+Chrome hides extension icons in incognito until you allow access: open
+`chrome://extensions` → **Console Radar** → toggle **“Allow in Incognito”**.
+The Options page shows the current access status, and the popup/panel show a
+guidance banner if monitoring is blocked in an incognito tab.
+
+## Usage guide
+
+- **Enable first**: the popup/panel opens in the OFF state. Flip the
+  **Off/On switch** (optionally tick “Always on for this site”), then
+  **Reload** the page to capture events from page start. Events missed while
+  off are never collected — by design.
+- **Search**: plain tokens or `/regex/` with the Regex toggle.
+- **Sort**: Newest first (live-friendly), Oldest first, Severity first.
+- **Rows**: click to expand detail; ☆ locks, ★ unlocks; ⧉ copies the preview.
+- **Locked section**: drag rows to reorder, ↑/↓ for precise moves, Unlock all
+  to clear. Locked-only checkbox isolates them in the stream too.
+- **Pause**: freezes the stream and counts held events; Resume merges them.
+- **Snapshots**: open the drawer, name the view, Save current view; View loads
+  it back (banner + Back to live), JSON downloads it, Delete removes it.
+- **Export**: click **Export ▾**, tick the categories you need (Errors,
+  Warnings, Logs & info, Network), pick JSON / CSV / TXT / MD / HTML report /
+  PDF. PDF opens a colorful report tab — hit **Print / Save as PDF**.
+- **Sidebar** (DevTools panel): **«/»** in the topbar collapses it to give the
+  stream full width; the choice is remembered.
+- **Full view**: click **Full view ↗** for the full-height tab version —
+  same monitoring, whole browser-window height.
+- **Theme**: header dropdown; Options page sets the default.
+- **Settings**: Options page also sets per-tab max buffer and can wipe locked
+  entries + snapshots.
+
+> Screenshots (placeholders — replace with your own captures):
+>
+> - `docs/screenshot-popup.png` — compact popup with counts and filters
+> - `docs/screenshot-panel.png` — full DevTools panel with expanded row
+> - `docs/screenshot-themes.png` — System / Light / Dark / High-contrast themes
+> - `docs/screenshot-snapshots.png` — snapshots drawer + export menu
+
+## Architecture overview
+
+```text
+page (MAIN world)          isolated world           background (SW)          UI
+┌────────────────┐        ┌────────────┐        ┌──────────────────┐     ┌────────────┐
+│ injected.js    │ postMessage │ content.js │ sendMessage │ background.js    │ msg │ popup / panel │
+│ hooks console, │ ──────────▶ │ bridge +   │ ──────────▶ │ per-tab buffers, │ ───▶ │ themes/pins/  │
+│ fetch/XHR/WS,  │             │ <script>   │             │ badge, webRequest│     │ snaps/export  │
+│ errors         │             │ injector   │             │ session mirror   │     │               │
+└────────────────┘        └────────────┘        └──────────────────┘     └────────────┘
+```
+
+- **`injected.js`** — MAIN-world hooks; safe serialization (circular/DOM/
+  binary aware, depth + length capped); emits `network-sent` then
+  `network-received`/`network-error` pairs linked by `requestId`.
+- **`content.js`** — isolated bridge; injects `injected.js` via `<script>`
+  (CSP-friendly, works in iframes), relays `window.postMessage` to the
+  service worker, sends init events for buffer resets and SPA detection.
+- **`background.js`** — service worker store (`Map<tabId, entries>` +
+  `chrome.storage.session` mirror), badge updates, `webRequest` failure
+  coverage, `GET`/`CLEAR`/`SETTINGS` protocol, tab lifecycle cleanup.
+  Pins/snapshots/themes live client-side in `chrome.storage.local/sync`,
+  so no protocol change was needed.
+- **`panel.html/js`** — pro panel: `inspectedWindow.tabId`, live broadcast +
+  3s polling fallback, pause queue, grouping, sorting, drag-reorder pins,
+  snapshots drawer, export menu with category picker (JSON / CSV / TXT /
+  Markdown / colorful HTML / PDF print).
+- **`popup.html/js`** — compact twin: same theme/pin/sort/group/export core
+  sized for the toolbar popup.
+- **`styles.css`** — theme engine (`html[data-theme]`) + shared components.
+- **`report.html/js`** — colorful, print-optimized report page; popup/panel
+  hand off data via `chrome.storage.session`, PDF export = open tab →
+  **Print / Save as PDF**. Also exposes `CRReport.buildDocument()` for the
+  downloadable HTML export.
+- **`options.html/js`** — buffer size, default theme, wipe pins/snapshots.
+
+Permissions (`scripting`, `webRequest`, `storage`, `tabs`, `activeTab`,
+`<all_urls>`) are the minimum needed for injection, failure capture,
+settings, badge/tab targeting, and host coverage.
+
+## Contributing
+
+1. Fork and create a feature branch.
+2. Keep changes vanilla (no new dependencies without discussion).
+3. Run `npm run lint` (syntax check) and manually load the extension to
+   verify popup + panel on an HTTP page with console output and fetch/XHR/WS.
+4. Open a pull request describing behavior and edge cases covered.
+
+## License
+
+Apache-2.0 — see [LICENSE](LICENSE).

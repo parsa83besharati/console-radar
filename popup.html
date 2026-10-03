@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Console Radar</title>
+  <link rel="icon" type="image/png" href="icons/icon-32.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="popup">
+  <div class="cs-app">
+    <div class="cs-topbar">
+      <div class="cs-brand">
+        <img class="cs-mark" src="icons/logo-256.png" alt="" width="28" height="28" />
+        <span class="cs-brand-name">Console Radar</span>
+        <span class="cs-env off" id="envPill">Off</span>
+      </div>
+      <div class="cs-top-actions">
+        <label class="cs-enable" title="Monitoring is off by default. Switch on to capture this tab.">
+          <span class="cs-switch"><input type="checkbox" id="enableSwitch" aria-label="Monitoring" /><span class="cs-track"><span class="cs-thumb"></span></span></span>
+          <span class="cs-enable-label" id="enableLabel">Off</span>
+        </label>
+        <select class="cs-select" id="themeSelect" aria-label="Color theme">
+          <option value="system">System</option>
+          <option value="enterprise">Light</option>
+          <option value="enterprise-dark">Dark</option>
+          <option value="contrast">Contrast</option>
+        </select>
+        <button class="cs-btn small" id="reloadBtn" type="button" title="Reload the tab to capture events from page start">Reload</button>
+        <button class="cs-btn small" id="popBtn" type="button" title="Open the full panel in a full-height browser tab">Full view ↗</button>
+      </div>
+    </div>
+
+    <header class="cs-header">
+      <p class="cs-subtitle" id="tabUrl">Loading tab…</p>
+      <div class="cs-banner" id="alertBanner" style="margin:8px 0 0;"></div>
+      <div class="cs-counts" id="counts" aria-live="polite"></div>
+      <div class="cs-meter" id="meter" aria-hidden="true"></div>
+    </header>
+
+    <div class="cs-toolbar">
+      <input class="cs-search" id="search" type="search" placeholder="Search…  ( / focuses, /re/ = regex )" autocomplete="off" />
+      <select class="cs-select" id="sortSelect" aria-label="Sort order">
+        <option value="newest">Newest</option>
+        <option value="oldest">Oldest</option>
+        <option value="severity">Severity</option>
+      </select>
+      <button class="cs-btn small" id="pauseBtn" type="button" aria-pressed="false">Pause</button>
+    </div>
+    <div class="cs-toolbar second">
+      <label class="cs-check"><input type="checkbox" id="lockedOnly" /> Locked only</label>
+      <label class="cs-check"><input type="checkbox" id="groupSimilar" checked /> Group</label>
+      <label class="cs-check"><input type="checkbox" id="trustSite" /> Always on</label>
+      <span class="cs-spacer"></span>
+      <span class="cs-check" id="pausedInfo" style="border:none; background:none; padding:0; height:auto;"></span>
+    </div>
+    <nav class="cs-tabs" id="tabs" role="tablist" aria-label="Filters"></nav>
+
+    <div class="cs-scroll" id="mainScroll">
+      <div class="cs-section-label" id="pinnedLabel">Locked</div>
+      <main class="cs-list pinned-list" id="pinnedList"></main>
+      <div class="cs-section-label">Event stream</div>
+      <main class="cs-list" id="list" aria-live="polite"></main>
+    </div>
+
+    <footer class="cs-footer">
+      <span class="cs-status-dot" id="connDot"></span>
+      <span id="connState">off</span>
+      <span class="cs-spacer"></span>
+      <label class="cs-check"><input type="checkbox" id="autoScroll" checked /> Auto-scroll</label>
+      <div class="cs-export-wrap">
+        <button class="cs-btn primary small" id="exportBtn" type="button" aria-haspopup="menu" aria-expanded="false">Export ▾</button>
+        <div class="cs-popover" id="exportMenu" role="menu" aria-label="Export options">
+          <div class="cs-pop-title">Include categories</div>
+          <label class="cs-check cs-pop-check"><input type="checkbox" class="exp-cat" value="errors" checked /> Errors</label>
+          <label class="cs-check cs-pop-check"><input type="checkbox" class="exp-cat" value="warnings" checked /> Warnings</label>
+          <label class="cs-check cs-pop-check"><input type="checkbox" class="exp-cat" value="logs" checked /> Logs &amp; info</label>
+          <label class="cs-check cs-pop-check"><input type="checkbox" class="exp-cat" value="network" checked /> Network</label>
+          <div class="cs-pop-sep"></div>
+          <div class="cs-pop-title">Format</div>
+          <button class="cs-pop-item" data-fmt="json" role="menuitem">JSON</button>
+          <button class="cs-pop-item" data-fmt="csv" role="menuitem">CSV</button>
+          <button class="cs-pop-item" data-fmt="txt" role="menuitem">TXT log</button>
+          <button class="cs-pop-item" data-fmt="md" role="menuitem">Markdown</button>
+          <button class="cs-pop-item" data-fmt="html" role="menuitem">HTML report (colorful)</button>
+          <button class="cs-pop-item accent" data-fmt="pdf" role="menuitem">PDF / print…</button>
+        </div>
+      </div>
+      <button class="cs-btn danger small" id="clearBtn" type="button">Clear</button>
+    </footer>
+  </div>
+  <script src="report.js"></script>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>
