@@ -37,3 +37,13 @@ export const TRUSTED_KEY = 'cs_trusted_hosts';
 /* buffer bounds (background service worker + options page) */
 export const DEFAULT_MAX_BUFFER = 1000;
 export const MAX_BUFFER_HARD_CAP = 10000;
+
+/* extension page paths — resolved by chrome.runtime.getURL()
+   and chrome.devtools.panels.create(), both relative to the
+   package root. Single source of truth for every page jump. */
+export const PAGES = {
+  popup: 'src/popup/popup.html',
+  panel: 'src/panel/panel.html',
+  options: 'src/options/options.html',
+  report: 'src/report/report.html'
+};

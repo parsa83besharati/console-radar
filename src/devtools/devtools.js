@@ -3,7 +3,7 @@
  * Registers the full-page DevTools panel.
  */
 try {
-  chrome.devtools.panels.create('Console Radar', '', 'panel.html', () => {
+  chrome.devtools.panels.create('Console Radar', '', 'src/panel/panel.html', () => {
     // Panel created; panel.js takes over using chrome.devtools.inspectedWindow.tabId.
   });
 } catch (err) {

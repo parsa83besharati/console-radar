@@ -26,41 +26,46 @@ function Run-Case($name, $htmlPath, $query, $budget) {
   else { Write-Output "[$name] ok ($($results.Count) checks)" }
 }
 
+# Wrappers are written next to the real page HTML so that relative
+# asset/import paths (../../icons, ../shared/...) resolve identically.
+$MOCK = '../../tests/mock-chrome.js'
+
 # --- panel (standalone mode needs ?tab=) ---
-$h = Get-Content -Raw (Join-Path $dir 'panel.html')
-$h = $h -replace '<script src="panel.js" type="module"></script>', '<script src="tests/mock-chrome.js"></script><script src="panel.js" type="module"></script>'
-$h = $h -replace '</body>', '<script src="tests/cases/panel.test.js"></script></body>'
-$syn = Join-Path $dir '.syn-panel.html'
+$h = Get-Content -Raw (Join-Path $dir 'src\panel\panel.html')
+$h = $h -replace '<script src="panel.js" type="module"></script>', ('<script src="' + $MOCK + '"></script><script src="panel.js" type="module"></script>')
+$h = $h -replace '</body>', '<script src="../../tests/cases/panel.test.js"></script></body>'
+$syn = Join-Path $dir 'src\panel\.syn-panel.html'
 Set-Content -Path $syn -Value $h
 Run-Case 'panel' $syn '?tab=123' 30000
 
 # --- popup ---
-$h = Get-Content -Raw (Join-Path $dir 'popup.html')
-$h = $h -replace '<script src="popup.js" type="module"></script>', '<script src="tests/mock-chrome.js"></script><script src="popup.js" type="module"></script>'
-$h = $h -replace '</body>', '<script src="tests/cases/popup.test.js"></script></body>'
-$syn = Join-Path $dir '.syn-popup.html'
+$h = Get-Content -Raw (Join-Path $dir 'src\popup\popup.html')
+$h = $h -replace '<script src="popup.js" type="module"></script>', ('<script src="' + $MOCK + '"></script><script src="popup.js" type="module"></script>')
+$h = $h -replace '</body>', '<script src="../../tests/cases/popup.test.js"></script></body>'
+$syn = Join-Path $dir 'src\popup\.syn-popup.html'
 Set-Content -Path $syn -Value $h
 Run-Case 'popup' $syn '' 30000
 
 # --- options ---
-$h = Get-Content -Raw (Join-Path $dir 'options.html')
-$h = $h -replace '<script src="options.js" type="module"></script>', '<script src="tests/mock-chrome.js"></script><script src="options.js" type="module"></script>'
-$h = $h -replace '</body>', '<script src="tests/cases/options.test.js"></script></body>'
-$syn = Join-Path $dir '.syn-options.html'
+$h = Get-Content -Raw (Join-Path $dir 'src\options\options.html')
+$h = $h -replace '<script src="options.js" type="module"></script>', ('<script src="' + $MOCK + '"></script><script src="options.js" type="module"></script>')
+$h = $h -replace '</body>', '<script src="../../tests/cases/options.test.js"></script></body>'
+$syn = Join-Path $dir 'src\options\.syn-options.html'
 Set-Content -Path $syn -Value $h
 Run-Case 'options' $syn '' 15000
 
 # --- background (service worker logic, exercised as a module) ---
 $body = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
-$body += '<script src="tests/mock-chrome.js"></script>'
+$body += ('<script src="' + $MOCK + '"></script>')
 $body += '<script type="module" src="background.js"></script>'
-$body += '<script src="tests/cases/background.test.js"></script>'
+$body += '<script src="../../tests/cases/background.test.js"></script>'
 $body += '</body></html>'
-$syn = Join-Path $dir '.syn-background.html'
+$syn = Join-Path $dir 'src\background\.syn-background.html'
 Set-Content -Path $syn -Value $body
 Run-Case 'background' $syn '' 15000
 
 # --- module import smoke (injected + report) ---
+# This wrapper lives at the package root, so its script paths are root-relative.
 $body = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
 $body += '<script src="tests/mock-chrome.js"></script>'
 $body += '<script type="module" src="tests/cases/imports.test.js"></script>'
@@ -70,7 +75,7 @@ Set-Content -Path $syn -Value $body
 Run-Case 'imports' $syn '' 8000
 
 # cleanup temp wrappers
-Remove-Item (Join-Path $dir '.syn-panel.html'), (Join-Path $dir '.syn-popup.html'), (Join-Path $dir '.syn-options.html'), (Join-Path $dir '.syn-background.html'), (Join-Path $dir '.syn-imports.html') -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $dir 'src\panel\.syn-panel.html'), (Join-Path $dir 'src\popup\.syn-popup.html'), (Join-Path $dir 'src\options\.syn-options.html'), (Join-Path $dir 'src\background\.syn-background.html'), (Join-Path $dir '.syn-imports.html') -Force -ErrorAction SilentlyContinue
 
 Write-Output "----"
 if ($failed -gt 0) { Write-Output "FAILED: $failed / $cases cases"; exit 1 }

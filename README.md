@@ -135,6 +135,29 @@ guidance banner if monitoring is blocked in an incognito tab.
 ## Architecture overview
 
 ```text
+console-radar/
+├── manifest.json            MV3 manifest (paths point into src/ and assets/)
+├── assets/
+│   ├── styles/              design system, loaded in cascade order
+│   │   ├── tokens.css       themes (light/dark/contrast/system) + scales
+│   │   ├── base.css         reset + primitives (buttons, inputs, chips, switch)
+│   │   ├── layout.css       app shell, topbar, sidebar, main, footer
+│   │   └── components.css   rows, groups, detail, drawers, waterfall, dashboard
+│   └── img/                 screenshots / artwork
+├── icons/                   extension icons
+├── src/
+│   ├── background/          service worker (MV3 module)
+│   ├── content/             injected.js (MAIN world) + content.js (bridge)
+│   ├── devtools/            DevTools page bootstrap
+│   ├── panel/               full DevTools panel
+│   ├── popup/               compact toolbar popup
+│   ├── options/             settings page
+│   ├── report/              printable HTML/PDF report
+│   └── shared/              pure helpers imported by panel/popup/options/background
+└── tests/                   headless-Chrome harness (PowerShell, no node needed)
+```
+
+```text
 page (MAIN world)          isolated world           background (SW)          UI
 ┌────────────────┐        ┌────────────┐        ┌──────────────────┐     ┌────────────┐
 │ injected.js    │ postMessage │ content.js │ sendMessage │ background.js    │ msg │ popup / panel │
@@ -144,29 +167,37 @@ page (MAIN world)          isolated world           background (SW)          UI
 └────────────────┘        └────────────┘        └──────────────────┘     └────────────┘
 ```
 
-- **`injected.js`** — MAIN-world hooks; safe serialization (circular/DOM/
+- **`src/content/injected.js`** — MAIN-world hooks; safe serialization (circular/DOM/
   binary aware, depth + length capped); emits `network-sent` then
   `network-received`/`network-error` pairs linked by `requestId`.
-- **`content.js`** — isolated bridge; injects `injected.js` via `<script>`
+- **`src/content/content.js`** — isolated bridge; injects `injected.js` via `<script>`
   (CSP-friendly, works in iframes), relays `window.postMessage` to the
   service worker, sends init events for buffer resets and SPA detection.
-- **`background.js`** — service worker store (`Map<tabId, entries>` +
+- **`src/background/background.js`** — service worker store (`Map<tabId, entries>` +
   `chrome.storage.session` mirror), badge updates, `webRequest` failure
-  coverage, `GET`/`CLEAR`/`SETTINGS` protocol, tab lifecycle cleanup.
+  coverage, `GET`/`CLEAR`/`SETTINGS`/`DASHBOARD` protocol, tab lifecycle cleanup.
   Pins/snapshots/themes live client-side in `chrome.storage.local/sync`,
   so no protocol change was needed.
-- **`panel.html/js`** — pro panel: `inspectedWindow.tabId`, live broadcast +
+- **`src/panel/panel.html/js`** — pro panel: `inspectedWindow.tabId`, live broadcast +
   3s polling fallback, pause queue, grouping, sorting, drag-reorder pins,
   snapshots drawer, export menu with category picker (JSON / CSV / TXT /
   Markdown / colorful HTML / PDF print).
-- **`popup.html/js`** — compact twin: same theme/pin/sort/group/export core
+- **`src/popup/popup.html/js`** — compact twin: same theme/pin/sort/group/export core
   sized for the toolbar popup.
-- **`styles.css`** — theme engine (`html[data-theme]`) + shared components.
-- **`report.html/js`** — colorful, print-optimized report page; popup/panel
+- **`assets/styles/`** — design system: theme tokens in `tokens.css`, primitives in
+  `base.css`, app shell in `layout.css`, feature components in `components.css`.
+- **`src/report/report.html/js`** — colorful, print-optimized report page; popup/panel
   hand off data via `chrome.storage.session`, PDF export = open tab →
-  **Print / Save as PDF**. Also exposes `CRReport.buildDocument()` for the
+  **Print / Save as PDF**. Also exports `buildDocument()` for the
   downloadable HTML export.
-- **`options.html/js`** — buffer size, default theme, wipe pins/snapshots.
+- **`src/options/options.html/js`** — buffer size, default theme, global ignore
+  rules, wipe pins/snapshots.
+- **`src/shared/`** — pure helpers (no DOM/state) shared across pages: storage
+  keys and page paths, entry formatting, ignore-rule regexes, cURL building,
+  clipboard/alerts, export payloads.
+- **`tests/`** — headless-Chrome regression harness (`tests/run.ps1`, also
+  `npm test`): builds a temp page per case with a mock `chrome` API, then
+  asserts rendering, filtering, export, and message-protocol behaviour.
 
 Permissions (`scripting`, `webRequest`, `storage`, `tabs`, `activeTab`,
 `<all_urls>`) are the minimum needed for injection, failure capture,

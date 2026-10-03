@@ -1,7 +1,7 @@
 /* Module import smoke test — static imports (dynamic import() of a
    module-with-static-imports hangs under file:// virtual time). */
-import '../../injected.js';
-import { buildBody, buildDocument, REPORT_CSS } from '../../report.js';
+import '../../src/content/injected.js';
+import { buildBody, buildDocument, REPORT_CSS } from '../../src/report/report.js';
 
 const out = [];
 const t = (cond, m) => out.push((cond ? 'ok ' : 'FAIL ') + m);

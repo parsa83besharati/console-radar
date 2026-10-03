@@ -7,8 +7,8 @@
 import {
   PIN_KEY, SNAP_KEY, THEME_KEY, IGNORE_KEY, TRUSTED_KEY,
   DEFAULT_MAX_BUFFER, MAX_BUFFER_HARD_CAP
-} from './src/shared/constants.js';
-import { normalizeTheme } from './src/shared/format.js';
+} from '../shared/constants.js';
+import { normalizeTheme } from '../shared/format.js';
 
 const input = document.getElementById('maxBuffer');
 const themeSel = document.getElementById('theme');

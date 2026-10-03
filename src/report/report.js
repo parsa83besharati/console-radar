@@ -3,7 +3,7 @@
    popup/panel exports, and self-renders report.html when
    #reportRoot is present. */
 
-import { escapeHtml, formatTime } from './src/shared/format.js';
+import { escapeHtml, formatTime } from '../shared/format.js';
 
 const esc = escapeHtml;
 const fmtTime = formatTime;

@@ -4,21 +4,21 @@
  * grouping, pause, and multi-format export.
  */
 
-import { buildDocument } from './report.js';
+import { buildDocument } from '../report/report.js';
 import {
   GROUPS,
-  PIN_KEY, THEME_KEY, IGNORE_KEY
-} from './src/shared/constants.js';
+  PIN_KEY, THEME_KEY, IGNORE_KEY, PAGES
+} from '../shared/constants.js';
 import {
   escapeHtml, formatTime, badgeLabel, isNetwork,
   groupOf, metaOf, normalizeTheme, sorted as sortedBy
-} from './src/shared/format.js';
+} from '../shared/format.js';
 import {
   escapeRe, compilePatterns, isIgnored as isEntryIgnored, readIgnoreRules
-} from './src/shared/ignore.js';
-import { prettyBody, toCurl as toCurlFor, canCurl } from './src/shared/curl.js';
-import { copyText, showAlert, hideAlert, isAllowedIncognito } from './src/shared/ui.js';
-import { slimEntry, syncExportCats as syncExportCatsFor } from './src/shared/export.js';
+} from '../shared/ignore.js';
+import { prettyBody, toCurl as toCurlFor, canCurl } from '../shared/curl.js';
+import { copyText, showAlert, hideAlert, isAllowedIncognito } from '../shared/ui.js';
+import { slimEntry, syncExportCats as syncExportCatsFor } from '../shared/export.js';
 
 const TABS = [
   { id: 'all', label: 'All' },
@@ -671,7 +671,7 @@ function reportData(entries) {
 async function openReport(entries) {
   try {
     await chrome.storage.session.set({ reportData: reportData(entries) });
-    await chrome.tabs.create({ url: chrome.runtime.getURL('report.html') });
+    await chrome.tabs.create({ url: chrome.runtime.getURL(PAGES.report) });
   } catch {
     download(`console-radar-tab-${state.tabId ?? 'unknown'}.html`, buildDocument(reportData(entries)), 'text/html');
   }
@@ -733,7 +733,7 @@ $('reloadBtn').addEventListener('click', () => {
 });
 $('popBtn').addEventListener('click', () => {
   if (state.tabId == null) return;
-  void chrome.tabs.create({ url: chrome.runtime.getURL(`panel.html?tab=${state.tabId}`) });
+  void chrome.tabs.create({ url: chrome.runtime.getURL(`${PAGES.panel}?tab=${state.tabId}`) });
 });
 $('pauseBtn').addEventListener('click', () => {
   state.paused = !state.paused;

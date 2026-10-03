@@ -12,7 +12,7 @@
  * so entries survive service-worker suspension.
  */
 
-import { DEFAULT_MAX_BUFFER, MAX_BUFFER_HARD_CAP, TRUSTED_KEY } from './src/shared/constants.js';
+import { DEFAULT_MAX_BUFFER, MAX_BUFFER_HARD_CAP, TRUSTED_KEY } from '../shared/constants.js';
 
 // tabId -> Array<entry>
 const buffers = new Map();

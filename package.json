@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "lint": "node --check background.js && node --check content.js && node --check injected.js && node --check popup.js && node --check panel.js && node --check devtools.js && node --check options.js && echo OK",
+    "lint": "node --check src/background/background.js && node --check src/content/content.js && node --check src/content/injected.js && node --check src/popup/popup.js && node --check src/panel/panel.js && node --check src/report/report.js && node --check src/devtools/devtools.js && node --check src/options/options.js && node --check src/shared/constants.js && node --check src/shared/format.js && node --check src/shared/ignore.js && node --check src/shared/curl.js && node --check src/shared/ui.js && node --check src/shared/export.js && echo OK",
     "test": "powershell -ExecutionPolicy Bypass -File tests/run.ps1"
   }
 }

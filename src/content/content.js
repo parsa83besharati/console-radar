@@ -22,7 +22,7 @@
       return;
     }
     try {
-      const url = chrome.runtime.getURL('injected.js');
+      const url = chrome.runtime.getURL('src/content/injected.js');
       const script = document.createElement('script');
       script.src = url;
       script.async = false;
