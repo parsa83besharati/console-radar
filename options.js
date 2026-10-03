@@ -107,6 +107,41 @@ incogOpen.addEventListener('click', () => {
 
 themeSel.addEventListener('change', () => applyTheme(themeSel.value));
 
+/* Global ignore rules (per-site rules live in the panel drawer). */
+const IGNORE_KEY = 'cs_ignore_v1';
+const ignoreTa = document.getElementById('ignoreGlobal');
+const ignoreStatus = document.getElementById('ignoreStatus');
+try {
+  const stored = await chrome.storage.sync.get({ [IGNORE_KEY]: { global: [], sites: {} } });
+  const v = stored[IGNORE_KEY] || {};
+  ignoreTa.value = (Array.isArray(v.global) ? v.global : []).join('\n');
+} catch { ignoreTa.value = ''; }
+
+document.getElementById('saveIgnore').addEventListener('click', async () => {
+  const patterns = ignoreTa.value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 200);
+  const invalid = [];
+  for (const p of patterns) {
+    try { new RegExp(p); } catch { invalid.push(p); }
+  }
+  if (invalid.length) {
+    ignoreStatus.style.color = 'var(--error)';
+    ignoreStatus.textContent = `Invalid regex: ${invalid[0]}`;
+    return;
+  }
+  try {
+    const stored = await chrome.storage.sync.get({ [IGNORE_KEY]: { global: [], sites: {} } });
+    const v = stored[IGNORE_KEY] || {};
+    await chrome.storage.sync.set({ [IGNORE_KEY]: { global: patterns, sites: v.sites && typeof v.sites === 'object' ? v.sites : {} } });
+    ignoreTa.value = patterns.join('\n');
+    ignoreStatus.style.color = 'var(--ok)';
+    ignoreStatus.textContent = `Saved ${patterns.length} global rule(s).`;
+  } catch {
+    ignoreStatus.style.color = 'var(--error)';
+    ignoreStatus.textContent = 'Could not save ignore rules.';
+  }
+  setTimeout(() => { if (ignoreStatus.textContent.startsWith('Saved')) ignoreStatus.textContent = ''; }, 2600);
+});
+
 document.getElementById('save').addEventListener('click', async () => {
   const n = Math.min(Math.max(Math.floor(Number(input.value)), MIN), MAX);
   if (!Number.isFinite(n)) {

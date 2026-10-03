@@ -26,6 +26,16 @@
     </div>
 
     <div class="cs-card">
+      <h2>Ignore rules (global)</h2>
+      <p>Hide noisy entries everywhere — one case-insensitive regex per line, matched against preview, message, URL and stack. Per-site rules are managed from the panel’s <strong>Ignore</strong> sidebar button or the 🚫 row action.</p>
+      <textarea id="ignoreGlobal" class="cs-textarea" rows="6" spellcheck="false" placeholder="ResizeObserver loop&#10;googletagmanager\.com&#10;^https://cdn\.example\.com/"></textarea>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="cs-btn primary" id="saveIgnore" type="button">Save ignore rules</button>
+      </div>
+      <div class="cs-status" id="ignoreStatus" aria-live="polite"></div>
+    </div>
+
+    <div class="cs-card">
       <h2>Appearance</h2>
       <label for="theme">Color theme</label>
       <select class="cs-select" id="theme">

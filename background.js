@@ -350,6 +350,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         sendResponse({ ok: true });
         break;
       }
+      case 'CONSOLE_SCOPE_DASHBOARD': {
+        const ids = new Set([...buffers.keys(), ...enabledTabs]);
+        let activeId = null;
+        try {
+          const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+          activeId = active && typeof active.id === 'number' ? active.id : null;
+        } catch { /* ignore */ }
+        const tabs = [];
+        for (const tabId of ids) {
+          if (!Number.isFinite(tabId) || tabId < 0) continue;
+          const counts = countsFor(tabId);
+          if (!isEnabled(tabId) && counts.total === 0) continue;
+          let info = null;
+          try { info = await chrome.tabs.get(tabId); } catch { continue; }
+          tabs.push({
+            tabId,
+            url: info.url || tabUrls.get(tabId) || '',
+            title: info.title || '',
+            active: info.id === activeId,
+            enabled: isEnabled(tabId),
+            counts
+          });
+        }
+        tabs.sort((a, b) => (b.active - a.active) || (b.counts.errors - a.counts.errors) || (b.counts.warnings - a.counts.warnings) || (b.counts.total - a.counts.total));
+        sendResponse({ ok: true, tabs });
+        break;
+      }
       case 'CONSOLE_SCOPE_SETTINGS': {
         sendResponse({ ok: true, maxBuffer, trustedHosts: [...trustedHosts] });
         break;

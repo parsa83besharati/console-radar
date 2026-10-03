@@ -52,6 +52,8 @@
       <label class="cs-check"><input type="checkbox" id="groupSimilar" checked /> Group</label>
       <label class="cs-check"><input type="checkbox" id="trustSite" /> Always on</label>
       <span class="cs-spacer"></span>
+      <button class="cs-btn small" id="wfBtn" type="button" aria-pressed="false" title="Timeline of network requests with duration bars">Waterfall</button>
+      <button class="cs-btn small" id="dashBtn" type="button" title="All monitored tabs with live counts">Tabs</button>
       <span class="cs-check" id="pausedInfo" style="border:none; background:none; padding:0; height:auto;"></span>
     </div>
     <nav class="cs-tabs" id="tabs" role="tablist" aria-label="Filters"></nav>
@@ -61,6 +63,10 @@
       <main class="cs-list pinned-list" id="pinnedList"></main>
       <div class="cs-section-label">Event stream</div>
       <main class="cs-list" id="list" aria-live="polite"></main>
+      <section class="cs-drawer" id="dashDrawer" aria-label="Monitored tabs">
+        <h3>Monitored tabs — live counts</h3>
+        <div id="dashList"></div>
+      </section>
     </div>
 
     <footer class="cs-footer">

@@ -39,8 +39,10 @@
         <div class="cs-side-title">Monitor</div>
         <div id="sideNav"></div>
         <div class="cs-side-title">Workspace</div>
+        <button class="cs-navbtn" id="navTabs" type="button" data-filter="tabs" aria-selected="false">Tabs<span class="cs-n" id="navTabsN">0</span></button>
         <button class="cs-navbtn" id="navLocked" type="button" data-filter="locked" aria-selected="false">Locked<span class="cs-n" id="navLockedN">0</span></button>
         <button class="cs-navbtn" id="navSnaps" type="button" data-filter="snaps" aria-selected="false">Snapshots<span class="cs-n" id="navSnapsN">0</span></button>
+        <button class="cs-navbtn" id="navIgnore" type="button" data-filter="ignore" aria-selected="false">Ignore<span class="cs-n" id="navIgnoreN">0</span></button>
         <div class="cs-side-foot" id="bufInfo">Buffer —</div>
       </aside>
 
@@ -52,6 +54,7 @@
             <option value="oldest">Oldest first</option>
             <option value="severity">Severity first</option>
           </select>
+          <button class="cs-btn small" id="wfBtn" type="button" aria-pressed="false" title="Timeline view of network requests with duration bars">Waterfall</button>
           <button class="cs-btn small" id="reloadBtn" type="button" title="Reload the inspected page (captures from page start once enabled)">Reload page</button>
           <label class="cs-check"><input type="checkbox" id="onlyTop" /> Top frame</label>
           <label class="cs-check"><input type="checkbox" id="lockedOnly" /> Locked only</label>
@@ -78,6 +81,21 @@
               <button class="cs-btn primary" id="saveSnap" type="button">Save current view</button>
             </div>
             <div id="snapList"></div>
+          </section>
+
+          <section class="cs-drawer" id="ignoreDrawer" aria-label="Ignore rules">
+            <h3>Ignore rules — hide noisy entries</h3>
+            <div class="cs-drawer-row">
+              <input class="cs-input" id="ignorePat" placeholder="regex, e.g. ResizeObserver loop|googletagmanager" maxlength="300" />
+              <button class="cs-btn primary" id="addIgnore" type="button">Add</button>
+            </div>
+            <p class="cs-hint">Case-insensitive, matched against preview, message, URL and stack. Site rules below apply to <strong id="ignoreHost">this site</strong>; global rules live in <button class="cs-btn small ghost" id="openIgnoreOptions" type="button">Options</button></p>
+            <div id="ignoreList"></div>
+          </section>
+
+          <section class="cs-drawer" id="dashDrawer" aria-label="Monitored tabs">
+            <h3>Monitored tabs — live counts</h3>
+            <div id="dashList"></div>
           </section>
         </div>
 

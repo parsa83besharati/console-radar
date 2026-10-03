@@ -51,6 +51,21 @@ lock, snapshots, and multi-format export.
   exports otherwise respect the current filter/search/sort (and snapshot view).
 - **Search+** — plain multi-token search plus **Regex** mode (`/pattern/` or
   the Regex checkbox) across preview, message, URL, stack, and payloads.
+- **Ignore rules** — hide noisy entries with case-insensitive regexes. Global
+  patterns live on the Options page; per-site patterns are added from the
+  panel's **Ignore** drawer or the 🚫 button on any row (pinned rows stay
+  visible). Rules apply at view time, so exports/filters respect them without
+  losing the raw buffer.
+- **Full body viewer + Copy as cURL** — request/response bodies are
+  pretty-printed (JSON, up to 10k chars) in the detail drawer, and every
+  fetch/XHR row can be copied as a runnable `curl` command with method,
+  headers, and body.
+- **Multi-tab dashboard** — the sidebar **Tabs** entry (and popup header
+  button) lists every monitored tab with URL, title, active state, and
+  error/warning/log counts; click a row to switch the view to that tab.
+- **Network waterfall** — the ⏱ toggle renders fetch/XHR requests as
+  start-to-end timeline bars (green/red/amber by status) with durations,
+  pairing sent/received events per request.
 - **Live badge** — extension icon shows errors + warnings for the active tab.
 - **Per-tab memory buffer** — logs reset on navigation, trimmed to a
   configurable max size (Options page, default 1000, cap 10000), mirrored to
@@ -86,6 +101,12 @@ guidance banner if monitoring is blocked in an incognito tab.
   **Reload** the page to capture events from page start. Events missed while
   off are never collected — by design.
 - **Search**: plain tokens or `/regex/` with the Regex toggle.
+- **Ignore noise**: click 🚫 on a row (asks for a pattern), or open the
+  sidebar **Ignore** drawer; manage global patterns on the Options page.
+- **Network**: click a fetch/XHR row → pretty-printed bodies + **Copy as cURL**;
+  press **⏱** to switch the stream to the waterfall timeline.
+- **Other tabs**: sidebar **Tabs** (popup: header button) shows all monitored
+  tabs with live counts — click one to jump to its stream.
 - **Sort**: Newest first (live-friendly), Oldest first, Severity first.
 - **Rows**: click to expand detail; ☆ locks, ★ unlocks; ⧉ copies the preview.
 - **Locked section**: drag rows to reorder, ↑/↓ for precise moves, Unlock all

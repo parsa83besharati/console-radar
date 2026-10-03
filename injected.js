@@ -19,7 +19,7 @@
   });
 
   const MAX_STRING = 2000;
-  const MAX_BODY_PREVIEW = 5000;
+  const MAX_BODY_PREVIEW = 10000;
   const MAX_DEPTH = 4;
 
   const pageUrl = () => {

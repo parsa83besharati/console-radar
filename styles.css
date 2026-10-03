@@ -775,6 +775,92 @@ body.popup .cs-app { height: 600px; }
 }
 .cs-trust-row .cs-btn { font-family: var(--font); }
 
+/* ---- waterfall (network timeline) ---- */
+.cs-wf-head { flex-direction: row; align-items: center; gap: 10px; }
+.cs-wf-method {
+  flex-shrink: 0;
+  font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+  color: var(--text-2); letter-spacing: 0.03em;
+}
+.cs-wf-track {
+  position: relative; flex: 1 1 180px; min-width: 90px; max-width: 420px;
+  height: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.cs-wf-bar {
+  position: absolute; top: 1px; bottom: 1px;
+  min-width: 2px;
+  border-radius: 4px;
+  background: var(--ok);
+}
+.cs-wf-bar.ok { background: var(--ok); }
+.cs-wf-bar.redir { background: var(--info); }
+.cs-wf-bar.bad { background: var(--error); }
+.cs-wf-bar.pend {
+  background: repeating-linear-gradient(45deg, var(--warning), var(--warning) 3px, transparent 3px, transparent 6px);
+  border: 1px solid var(--warning-border);
+}
+.cs-wf-dur {
+  flex-shrink: 0;
+  font-family: var(--mono); font-size: 10.5px; color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  min-width: 56px; text-align: right;
+}
+
+/* ---- ignore rules ---- */
+.cs-drawer-row { display: flex; gap: 8px; margin-bottom: 6px; }
+.cs-drawer-row .cs-input { flex: 1; min-width: 0; }
+.cs-hint { margin: 4px 0 8px; font-size: 11.5px; color: var(--text-muted); }
+.cs-hint .cs-btn { vertical-align: middle; }
+.cs-ignore-row {
+  display: flex; gap: 9px; align-items: center;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.cs-ignore-pat {
+  flex: 1; min-width: 0;
+  font-family: var(--mono); font-size: 11.5px; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+/* ---- multi-tab dashboard ---- */
+.cs-dash-row {
+  display: flex; gap: 9px; align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+.cs-dash-row.current { box-shadow: inset 2px 0 0 var(--accent); padding-left: 8px; }
+.cs-dash-dot {
+  flex-shrink: 0;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--text-3);
+}
+.cs-dash-dot.on { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
+.cs-dash-info { flex: 1; min-width: 0; }
+.cs-dash-title { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-dash-url {
+  font-family: var(--mono); font-size: 11px; color: var(--text-muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.cs-dash-row .cs-count { flex-shrink: 0; }
+.cs-dash-row .cs-btn { flex-shrink: 0; }
+
+/* ---- options textarea ---- */
+.cs-textarea {
+  width: 100%; min-height: 110px; padding: 9px 10px;
+  font-family: var(--mono); font-size: 12px; line-height: 1.5;
+  color: var(--text); background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-md);
+  resize: vertical;
+}
+.cs-textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
 /* ---- a11y ---- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

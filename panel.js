@@ -18,6 +18,7 @@ const THEMES = ['system', 'enterprise', 'enterprise-dark', 'contrast'];
 const PIN_KEY = 'cs_pinned_v1';
 const SNAP_KEY = 'cs_snapshots_v1';
 const THEME_KEY = 'cs_theme';
+const IGNORE_KEY = 'cs_ignore_v1';
 
 /** Map legacy playful theme values to the enterprise set. */
 function normalizeTheme(t) {
@@ -29,6 +30,7 @@ function normalizeTheme(t) {
 
 const state = {
   tabId: null,
+  tabUrl: '',
   enabled: false,   // capture is OFF until the user opts in
   host: '',
   trusted: false,
@@ -49,7 +51,11 @@ const state = {
   standalone: false,      // true when opened as a full-height tab (?tab=<id>)
   viewingSnapshot: null, // snapshot id when inspecting a saved view
   incognito: false,
-  incognitoBlocked: false
+  incognitoBlocked: false,
+  waterfall: false,       // network timeline view
+  dashOpen: false,        // monitored-tabs dashboard drawer
+  ignore: { global: [], sites: {} },   // raw ignore rules from storage
+  compiledIgnores: []     // RegExp[] for the current site (+ global)
 };
 
 const $ = (id) => document.getElementById(id);
@@ -164,10 +170,57 @@ function hay(e) {
     .filter(Boolean).map(String).join('\n');
 }
 
+/* ---------------- ignore rules ---------------- */
+
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function compilePatterns(list) {
+  const out = [];
+  for (const p of Array.isArray(list) ? list : []) {
+    const src = String(p || '').trim();
+    if (!src) continue;
+    try { out.push(new RegExp(src, 'i')); } catch { /* invalid regex: skip */ }
+  }
+  return out;
+}
+
+function currentIgnorePatterns() {
+  const site = (state.ignore.sites && state.ignore.sites[state.host]) || [];
+  return [...(state.ignore.global || []), ...site];
+}
+
+function isIgnored(e) {
+  if (state.compiledIgnores.length === 0) return false;
+  const text = [e.preview, e.message, e.url, e.stack, e.pageUrl]
+    .filter(Boolean).map(String).join('\n');
+  if (!text) return false;
+  return state.compiledIgnores.some((re) => re.test(text));
+}
+
+async function loadIgnoreRules() {
+  try {
+    const stored = await chrome.storage.sync.get({ [IGNORE_KEY]: { global: [], sites: {} } });
+    const v = stored[IGNORE_KEY] || {};
+    state.ignore = {
+      global: Array.isArray(v.global) ? v.global : [],
+      sites: v.sites && typeof v.sites === 'object' ? v.sites : {}
+    };
+  } catch { state.ignore = { global: [], sites: {} }; }
+  state.compiledIgnores = compilePatterns(currentIgnorePatterns());
+}
+
+async function saveIgnoreRules() {
+  try { await chrome.storage.sync.set({ [IGNORE_KEY]: state.ignore }); } catch { /* quota */ }
+  state.compiledIgnores = compilePatterns(currentIgnorePatterns());
+}
+
 function baseVisible(source) {
   const match = queryMatcher();
   return source.filter((e) =>
-    matchesFilter(e, state.filter) && match(e) && (!state.onlyTop || e.isTopFrame !== false));
+    matchesFilter(e, state.filter) && match(e) && !isIgnored(e) &&
+    (!state.onlyTop || e.isTopFrame !== false));
 }
 
 function sorted(list) {
@@ -439,6 +492,41 @@ async function copyText(text) {
   }
 }
 
+function prettyBody(s) {
+  if (typeof s !== 'string') return s;
+  const t = s.trim();
+  if (!t.startsWith('{') && !t.startsWith('[')) return s;
+  try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return s; }
+}
+
+function toCurl(e) {
+  const sent = e.direction === 'sent'
+    ? e
+    : state.entries.find((x) => x.requestId && x.requestId === e.requestId && x.direction === 'sent');
+  const src = sent || e;
+  const method = String(src.method || 'GET').toUpperCase();
+  const url = String(src.url || e.url || '');
+  if (!url) return '';
+  const q = (s) => String(s).replace(/'/g, `'\\''`);
+  const parts = [];
+  if (method !== 'GET') parts.push(`-X ${method}`);
+  parts.push(`'${q(url)}'`);
+  const headers = src.requestHeaders && typeof src.requestHeaders === 'object' ? src.requestHeaders : {};
+  for (const [k, v] of Object.entries(headers)) {
+    if (v == null || v === '' || String(k).startsWith(':')) continue;
+    parts.push(`-H '${q(k)}: ${q(v)}'`);
+  }
+  const body = typeof src.requestBodyPreview === 'string' ? src.requestBodyPreview : '';
+  if (body && method !== 'GET' && !body.startsWith('[')) parts.push(`--data-raw '${q(body)}'`);
+  return `curl ${parts.join(' \\\n  ')}`;
+}
+
+function canCurl(e) {
+  return isNetwork(e) && !!e.url && !!e.method &&
+    !String(e.transport || '').includes('websocket') &&
+    !['SEND', 'MESSAGE', 'CLOSE', 'ERROR', 'CONNECT'].includes(String(e.method).toUpperCase());
+}
+
 function detailHtml(e) {
   const kv = [];
   kv.push(['Type', `${e.kind}${e.transport ? ` · ${e.transport}` : ''}${e.isTopFrame === false ? ' · iframe' : ''}`]);
@@ -454,13 +542,30 @@ function detailHtml(e) {
   if (e.pinnedAt) kv.push(['Locked at', new Date(e.pinnedAt).toLocaleString()]);
   const kvHtml = kv.map(([k, v]) => `<div class="cs-kv"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join('');
   const sec = (title, body) => body
-    ? `<div><h4>${escapeHtml(title)}</h4><pre class="cs-pre">${escapeHtml(String(body).slice(0, 8000))}</pre><div class="cs-copy-row"><button class="cs-btn small" data-copy="${escapeHtml(title)}">Copy ${escapeHtml(title.toLowerCase())}</button></div></div>` : '';
+    ? `<div><h4>${escapeHtml(title)}</h4><pre class="cs-pre">${escapeHtml(String(body).slice(0, 20000))}</pre><div class="cs-copy-row"><button class="cs-btn small" data-copy="${escapeHtml(title)}">Copy ${escapeHtml(title.toLowerCase())}</button></div></div>` : '';
   return `${kvHtml}` +
     sec('Stack trace', e.stack) +
-    sec('Sent payload', e.requestBodyPreview) +
-    sec('Received payload', e.responseBodyPreview) +
+    sec('Sent payload', prettyBody(e.requestBodyPreview)) +
+    sec('Received payload', prettyBody(e.responseBodyPreview)) +
+    (canCurl(e) ? `<div class="cs-copy-row"><button class="cs-btn small" data-copy="cURL" title="Reproduce this request in a terminal">Copy as cURL</button></div>` : '') +
     (e.args ? sec('Arguments', JSON.stringify(e.args, null, 2).slice(0, 12000)) : '') +
     sec('Full entry JSON', JSON.stringify(e, null, 2).slice(0, 15000));
+}
+
+function wireDetailCopy(row, e) {
+  row.querySelectorAll('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const label = btn.dataset.copy;
+      const map = {
+        'Stack trace': e.stack, 'Sent payload': prettyBody(e.requestBodyPreview),
+        'Received payload': prettyBody(e.responseBodyPreview), 'Arguments': e.args ? JSON.stringify(e.args, null, 2) : '',
+        'Full entry JSON': JSON.stringify(e, null, 2), 'cURL': canCurl(e) ? toCurl(e) : ''
+      };
+      void copyText(String(map[label] ?? ''));
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = label === 'cURL' ? 'Copy as cURL' : `Copy ${label.toLowerCase()}`; }, 1200);
+    });
+  });
 }
 
 function makeRow(e, opts = {}) {
@@ -485,7 +590,9 @@ function makeRow(e, opts = {}) {
     `<span class="cs-icon-btn" data-act="copy" title="Copy preview">⧉</span>` +
     `<span class="cs-icon-btn" data-act="copy-json" title="Copy full JSON">{ }</span>` +
     (cat === 'error' && e.stack ? `<span class="cs-icon-btn" data-act="copy-stack" title="Copy stack trace">S</span>` : '') +
+    (canCurl(e) ? `<span class="cs-icon-btn" data-act="curl" title="Copy as cURL">cURL</span>` : '') +
     `<span class="cs-icon-btn" data-act="filter" title="Filter by this type">⊘</span>` +
+    `<span class="cs-icon-btn" data-act="ignore" title="Ignore similar entries on this site">🚫</span>` +
     (opts.reorder ? `<span class="cs-icon-btn" data-act="up" title="Move up">↑</span><span class="cs-icon-btn" data-act="down" title="Move down">↓</span>` : '') +
     `</span>` +
     `<span class="cs-chevron">▶</span>` +
@@ -499,19 +606,7 @@ function makeRow(e, opts = {}) {
     if (ev.target.closest('[data-act]')) return;
     row.classList.toggle('open');
   });
-  row.querySelectorAll('[data-copy]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const label = btn.dataset.copy;
-      const map = {
-        'Stack trace': e.stack, 'Sent payload': e.requestBodyPreview,
-        'Received payload': e.responseBodyPreview, 'Arguments': e.args ? JSON.stringify(e.args, null, 2) : '',
-        'Full entry JSON': JSON.stringify(e, null, 2)
-      };
-      void copyText(String(map[label] ?? ''));
-      btn.textContent = 'Copied';
-      setTimeout(() => { btn.textContent = `Copy ${label.toLowerCase()}`; }, 1200);
-    });
-  });
+  wireDetailCopy(row, e);
   row.querySelectorAll('[data-act]').forEach((btn) => {
     btn.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -520,7 +615,9 @@ function makeRow(e, opts = {}) {
       else if (act === 'copy') { void copyText(`${badgeLabel(e)} ${formatTime(e.timestamp)} ${e.preview || ''}`); }
       else if (act === 'copy-json') { void copyText(JSON.stringify(e, null, 2)); }
       else if (act === 'copy-stack') { void copyText(e.stack || ''); }
+      else if (act === 'curl') { void copyText(toCurl(e)); }
       else if (act === 'filter') { state.filter = filterVal; refresh(); }
+      else if (act === 'ignore') { void ignoreFromEntry(e); }
       else if (act === 'up') movePinned(e.id, -1);
       else if (act === 'down') movePinned(e.id, 1);
     });
@@ -574,6 +671,7 @@ function renderStream() {
   const source = state.viewingSnapshot
     ? (state.snapshots.find((s) => s.id === state.viewingSnapshot)?.entries || [])
     : state.entries;
+  if (state.waterfall) { renderWaterfall(source); return; }
   let list = baseVisible(source);
   if (state.lockedOnly) {
     const ids = pinnedIds();
@@ -636,6 +734,243 @@ function renderStream() {
   }
 }
 
+/* ---------------- waterfall (network timeline) ---------------- */
+
+function waterfallRows(source) {
+  const match = queryMatcher();
+  const list = source.filter((e) =>
+    isNetwork(e) && match(e) && !isIgnored(e) && (!state.onlyTop || e.isTopFrame !== false));
+  const byReq = new Map();
+  for (const e of list) {
+    if (!e.requestId) continue;
+    let g = byReq.get(e.requestId);
+    if (!g) { g = { sent: null, recv: null, err: null }; byReq.set(e.requestId, g); }
+    if (e.kind === 'network-error') { if (!g.err) g.err = e; }
+    else if (e.direction === 'sent') { if (!g.sent) g.sent = e; }
+    else if (!g.recv) g.recv = e;
+  }
+  const rows = [];
+  for (const g of byReq.values()) {
+    const probe = g.sent || g.recv || g.err;
+    if (!probe) continue;
+    if (String(probe.transport || '').includes('websocket')) continue;
+    if (['SEND', 'MESSAGE', 'CLOSE', 'ERROR', 'CONNECT'].includes(String(probe.method || '').toUpperCase())) continue;
+    if (!g.sent) {
+      const e = g.recv || g.err;
+      rows.push({ e, start: e.timestamp, dur: e.durationMs ?? null });
+      continue;
+    }
+    const end = g.recv || g.err;
+    const merged = { ...g.sent, ...(g.recv || {}), ...(g.err || {}), id: g.sent.id, timestamp: g.sent.timestamp };
+    if (g.err && g.err.message) merged.message = g.err.message;
+    const dur = end ? (end.durationMs ?? Math.max(0, end.timestamp - g.sent.timestamp)) : null;
+    rows.push({ e: merged, start: g.sent.timestamp, dur });
+  }
+  for (const e of list) {
+    if (e.requestId || e.direction !== 'received' || !e.url) continue;
+    rows.push({ e, start: e.timestamp, dur: e.durationMs ?? null });
+  }
+  rows.sort((a, b) => a.start - b.start);
+  return rows;
+}
+
+function renderWaterfall(source) {
+  const rows = waterfallRows(source);
+  listEl.innerHTML = '';
+  if (rows.length === 0) {
+    listEl.innerHTML = `<div class="cs-empty">Waterfall: no network requests match.<br />Send fetch/XHR from the page, or clear the search.</div>`;
+    return;
+  }
+  const t0 = Math.min(...rows.map((r) => r.start));
+  const t1 = Math.max(...rows.map((r) => r.start + (r.dur || 0)));
+  const span = Math.max(t1 - t0, 1);
+  const frag = document.createDocumentFragment();
+  for (const r of rows) {
+    const e = r.e;
+    const bad = e.category === 'error' || (Number(e.status) || 0) >= 400;
+    const pend = r.dur == null;
+    const cls = pend ? 'pend' : bad ? 'bad' : (Number(e.status) || 0) >= 300 ? 'redir' : 'ok';
+    const left = ((r.start - t0) / span) * 100;
+    const width = r.dur != null ? Math.max((r.dur / span) * 100, 0.8) : 1.2;
+    const row = document.createElement('div');
+    row.className = `cs-row cs-wf cat-${String(e.category || 'log').replace(/[^a-z-]/g, '') || 'log'}${pinnedIds().has(e.id) ? ' pinned' : ''}`;
+    row.dataset.entryId = e.id;
+    row.innerHTML =
+      `<button class="cs-row-head cs-wf-head" type="button">` +
+      `<span class="cs-row-top">` +
+      `<span class="cs-badge">${escapeHtml(String(badgeLabel(e)).slice(0, 12))}</span>` +
+      `<span class="cs-wf-method">${escapeHtml(String(e.method || '').toUpperCase().slice(0, 7))}</span>` +
+      `<span class="cs-preview" title="${escapeHtml(String(e.url || '').slice(0, 2000))}">${escapeHtml(String(e.url || '').slice(0, 400))}</span>` +
+      `<span class="cs-wf-track"><span class="cs-wf-bar ${cls}" style="left:${left.toFixed(2)}%;width:${width.toFixed(2)}%"></span></span>` +
+      `<span class="cs-wf-dur">${r.dur != null ? `${r.dur} ms` : 'pending'}</span>` +
+      `<span class="cs-row-actions">` +
+      `<span class="cs-icon-btn${pinnedIds().has(e.id) ? ' active' : ''}" data-act="pin" title="Lock (keep on clear)">${pinnedIds().has(e.id) ? '★' : '☆'}</span>` +
+      `<span class="cs-icon-btn" data-act="copy" title="Copy preview">⧉</span>` +
+      `<span class="cs-icon-btn" data-act="copy-json" title="Copy full JSON">{ }</span>` +
+      (canCurl(e) ? `<span class="cs-icon-btn" data-act="curl" title="Copy as cURL">cURL</span>` : '') +
+      `<span class="cs-icon-btn" data-act="ignore" title="Ignore similar entries on this site">🚫</span>` +
+      `</span>` +
+      `<span class="cs-chevron">▶</span>` +
+      `</span>` +
+      `</button>` +
+      `<div class="cs-detail">${detailHtml(e)}</div>`;
+    row.querySelector('.cs-row-head').addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-act]')) return;
+      row.classList.toggle('open');
+    });
+    wireDetailCopy(row, e);
+    row.querySelectorAll('[data-act]').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const act = btn.dataset.act;
+        if (act === 'pin') { pinnedIds().has(e.id) ? unpinEntry(e.id) : pinEntry(e); }
+        else if (act === 'copy') { void copyText(`${badgeLabel(e)} ${formatTime(e.timestamp)} ${e.preview || ''}`); }
+        else if (act === 'copy-json') { void copyText(JSON.stringify(e, null, 2)); }
+        else if (act === 'curl') { void copyText(toCurl(e)); }
+        else if (act === 'ignore') { void ignoreFromEntry(e); }
+      });
+    });
+    frag.appendChild(row);
+  }
+  listEl.appendChild(frag);
+  const scroller = $('mainScroll');
+  if (state.autoScroll && scroller) scroller.scrollTop = 0;
+}
+
+/* ---------------- ignore rules (site drawer) ---------------- */
+
+async function ignoreFromEntry(e) {
+  const suggestion = escapeRe(String(e.preview || e.message || e.url || '').slice(0, 80));
+  const pat = prompt('Hide entries matching this regex (case-insensitive):', suggestion);
+  if (pat == null) return;
+  const trimmed = pat.trim();
+  if (!trimmed) return;
+  try { new RegExp(trimmed); } catch { showAlert('Invalid regex — nothing was added.'); return; }
+  if (!state.host) { showAlert('Cannot determine this site’s host — add a global rule on the Options page instead.'); return; }
+  const sites = { ...(state.ignore.sites || {}) };
+  const list = Array.isArray(sites[state.host]) ? sites[state.host] : [];
+  if (!list.includes(trimmed)) sites[state.host] = [...list, trimmed.slice(0, 300)];
+  state.ignore = { global: state.ignore.global || [], sites };
+  await saveIgnoreRules();
+  renderIgnoreList();
+  refresh();
+}
+
+function renderIgnoreList() {
+  const hostEl = $('ignoreHost');
+  if (hostEl) hostEl.textContent = state.host || 'this site';
+  const n = $('navIgnoreN');
+  const global = state.ignore.global || [];
+  const site = (state.ignore.sites && state.ignore.sites[state.host]) || [];
+  if (n) n.textContent = String(global.length + site.length);
+  const box = $('ignoreList');
+  if (!box) return;
+  box.innerHTML = '';
+  if (global.length === 0 && site.length === 0) {
+    box.innerHTML = `<div class="cs-empty">No ignore rules yet. Add a regex above, or click 🚫 on a noisy row to suppress it.</div>`;
+    return;
+  }
+  const addSection = (title, arr, kind) => {
+    if (arr.length === 0) return;
+    const h = document.createElement('div');
+    h.className = 'cs-section-label';
+    h.textContent = title;
+    box.appendChild(h);
+    for (const pat of arr) {
+      const row = document.createElement('div');
+      row.className = 'cs-ignore-row';
+      const code = document.createElement('code');
+      code.className = 'cs-ignore-pat';
+      code.textContent = pat;
+      code.title = pat;
+      const rm = document.createElement('button');
+      rm.className = 'cs-btn small danger';
+      rm.type = 'button';
+      rm.textContent = 'Remove';
+      rm.addEventListener('click', async () => {
+        if (kind === 'global') {
+          state.ignore.global = (state.ignore.global || []).filter((p) => p !== pat);
+        } else {
+          const sites = { ...(state.ignore.sites || {}) };
+          sites[state.host] = (sites[state.host] || []).filter((p) => p !== pat);
+          if (sites[state.host].length === 0) delete sites[state.host];
+          state.ignore.sites = sites;
+        }
+        await saveIgnoreRules();
+        renderIgnoreList();
+        refresh();
+      });
+      row.append(code, rm);
+      box.appendChild(row);
+    }
+  };
+  addSection(`Global rules (${global.length})`, global, 'global');
+  addSection(`${state.host || 'This site'} (${site.length})`, site, 'site');
+}
+
+/* ---------------- multi-tab dashboard ---------------- */
+
+async function renderDashboard() {
+  const box = $('dashList');
+  if (!box) return;
+  let tabs = [];
+  try {
+    const res = await chrome.runtime.sendMessage({ type: 'CONSOLE_SCOPE_DASHBOARD' });
+    if (res && res.ok) tabs = Array.isArray(res.tabs) ? res.tabs : [];
+  } catch { /* background restarting */ }
+  const n = $('navTabsN');
+  if (n) n.textContent = String(tabs.length);
+  if (tabs.length === 0) {
+    box.innerHTML = `<div class="cs-empty">No monitored tabs — switch monitoring on for a tab first.</div>`;
+    return;
+  }
+  box.innerHTML = '';
+  for (const t of tabs) {
+    const c = t.counts || {};
+    const row = document.createElement('div');
+    row.className = `cs-dash-row${t.tabId === state.tabId ? ' current' : ''}`;
+    row.innerHTML =
+      `<span class="cs-dash-dot${t.enabled ? ' on' : ''}" title="${t.enabled ? 'monitoring on' : 'monitoring off'}"></span>` +
+      `<div class="cs-dash-info"><div class="cs-dash-title">${escapeHtml(t.title || `tab #${t.tabId}`)}</div>` +
+      `<div class="cs-dash-url">${escapeHtml(String(t.url || '').replace(/^https?:\/\//, '').slice(0, 140))}</div></div>` +
+      `<span class="cs-count err">E ${c.errors || 0}</span>` +
+      `<span class="cs-count warn">W ${c.warnings || 0}</span>` +
+      `<span class="cs-count info">L ${c.logs || 0}</span>` +
+      `<span class="cs-count sent">S ${c.netSent || 0}</span>` +
+      `<span class="cs-count recv">R ${c.netReceived || 0}</span>`;
+    const btn = document.createElement('button');
+    btn.className = 'cs-btn small';
+    btn.type = 'button';
+    btn.textContent = t.tabId === state.tabId ? 'Current' : 'View';
+    btn.disabled = t.tabId === state.tabId;
+    btn.addEventListener('click', () => void openTabView(t));
+    row.appendChild(btn);
+    box.appendChild(row);
+  }
+}
+
+async function openTabView(t) {
+  if (state.standalone) {
+    location.href = chrome.runtime.getURL(`panel.html?tab=${t.tabId}`);
+    return;
+  }
+  let devtools = false;
+  try { devtools = !!(chrome.devtools && chrome.devtools.inspectedWindow); } catch { devtools = false; }
+  if (devtools) {
+    void chrome.tabs.create({ url: chrome.runtime.getURL(`panel.html?tab=${t.tabId}`) }).catch(() => {});
+    return;
+  }
+  state.tabId = t.tabId;
+  state.tabUrl = t.url || '';
+  state.entries = [];
+  state.pending = [];
+  state.viewingSnapshot = null;
+  await fetchState();
+  await fetchLogs();
+  refresh();
+  renderDashboard();
+}
+
 function renderConn() {
   const dot = $('connDot');
   const txt = $('connState');
@@ -684,6 +1019,7 @@ function refresh() {
   renderStream();
   renderPaused();
   renderSnapList();
+  renderIgnoreList();
 }
 
 /* ---------------- exporters ---------------- */
@@ -952,6 +1288,13 @@ function onNewEntry(entry) {
 chrome.runtime.onMessage.addListener((msg) => {
   try {
     if (msg && msg.type === 'CONSOLE_SCOPE_NEW' && msg.tabId === state.tabId && msg.entry) onNewEntry(msg.entry);
+    if (msg && msg.type === 'CONSOLE_SCOPE_NEW' && state.dashOpen) void renderDashboard();
+  } catch { /* ignore */ }
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  try {
+    if (area === 'sync' && changes[IGNORE_KEY]) void loadIgnoreRules().then(() => refresh());
   } catch { /* ignore */ }
 });
 
@@ -991,6 +1334,43 @@ $('navLocked').addEventListener('click', () => {
   renderStream();
 });
 $('navSnaps').addEventListener('click', () => $('snapDrawer').classList.toggle('show'));
+$('navTabs').addEventListener('click', () => {
+  const show = $('dashDrawer').classList.toggle('show');
+  state.dashOpen = show;
+  $('navTabs').setAttribute('aria-selected', String(show));
+  if (show) void renderDashboard();
+});
+$('navIgnore').addEventListener('click', () => {
+  const show = $('ignoreDrawer').classList.toggle('show');
+  $('navIgnore').setAttribute('aria-selected', String(show));
+  if (show) renderIgnoreList();
+});
+$('addIgnore').addEventListener('click', async () => {
+  const input = $('ignorePat');
+  const trimmed = (input?.value || '').trim();
+  if (!trimmed) return;
+  try { new RegExp(trimmed); } catch { showAlert('Invalid regex — not added.'); return; }
+  if (!state.host) { showAlert('Cannot determine this site’s host — add global rules in Options instead.'); return; }
+  const sites = { ...(state.ignore.sites || {}) };
+  const list = Array.isArray(sites[state.host]) ? sites[state.host] : [];
+  if (!list.includes(trimmed)) sites[state.host] = [...list, trimmed.slice(0, 300)];
+  state.ignore = { global: state.ignore.global || [], sites };
+  await saveIgnoreRules();
+  if (input) input.value = '';
+  renderIgnoreList();
+  refresh();
+});
+$('openIgnoreOptions').addEventListener('click', () => {
+  try {
+    if (chrome.runtime.openOptionsPage) void chrome.runtime.openOptionsPage();
+    else void chrome.tabs.create({ url: chrome.runtime.getURL('options.html') });
+  } catch { /* ignore */ }
+});
+$('wfBtn').addEventListener('click', () => {
+  state.waterfall = !state.waterfall;
+  $('wfBtn').setAttribute('aria-pressed', String(state.waterfall));
+  renderStream();
+});
 
 $('pauseBtn').addEventListener('click', () => {
   if (state.viewingSnapshot) { state.viewingSnapshot = null; refresh(); return; }
@@ -1113,14 +1493,17 @@ if (Number.isFinite(standaloneTab) && standaloneTab > 0) {
   }
   await loadTheme();
   await loadPersisted();
+  await loadIgnoreRules();
   try { const s = await chrome.storage.sync.get({ [SIDE_KEY]: false }); applySide(!!s[SIDE_KEY]); } catch { /* ignore */ }
   refresh();
   await fetchState();
   await fetchLogs();
+  void renderDashboard();
   setInterval(async () => {
     if (!state.viewingSnapshot) {
       if (!state.enabled) await fetchState();
       await fetchLogs();
     }
+    if (state.dashOpen) void renderDashboard();
   }, 3000);
 })();
