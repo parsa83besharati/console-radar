@@ -64,12 +64,25 @@ lock, snapshots, and multi-format export.
   button) lists every monitored tab with URL, title, active state, and
   error/warning/log counts; click a row to switch the view to that tab.
 - **Network waterfall** — the ⏱ toggle renders fetch/XHR requests as
-  start-to-end timeline bars (green/red/amber by status) with durations,
-  pairing sent/received events per request.
+  start-to-end timeline bars with a shared, labelled time axis and
+  fixed columns (request / method / status / size / time), so bars are
+  comparable down the page. Sent and received halves are paired per
+  request; websocket frames are excluded.
+- **Search scope** — narrow the query to **Any field / URL only /
+  Message·body / Status·method** instead of matching everything at once.
+- **Text view** — a compact one-line-per-entry stream (no cards, no
+  grouping) for scanning large buffers fast. Still click-to-expand.
+- **HAR 1.2 export** — export the current selection as a standard
+  `.har` file (sent/received paired, with headers, bodies, timings and
+  sizes). Opens in Chrome DevTools, Charles, Proxyman, etc. Non-network
+  entries ride along under `_consoleRadarLogs`.
 - **Live badge** — extension icon shows errors + warnings for the active tab.
 - **Per-tab memory buffer** — logs reset on navigation, trimmed to a
   configurable max size (Options page, default 1000, cap 10000), mirrored to
   `chrome.storage.session` so worker restarts don't lose data.
+- **Smooth live updates** — the stream is reconciled by key rather than
+  rebuilt, so an idle console doesn't churn the DOM every few seconds;
+  expanded rows, scroll position, hover and text selection all survive.
 - **Edge cases** — reloads, tab closes, multiple tabs, iframes (tagged + top
   frame filter), SPA soft-navigations, circular payloads, CSP-safe injection,
   hooks that never throw into the page.
