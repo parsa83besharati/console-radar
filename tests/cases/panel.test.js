@@ -61,6 +61,16 @@
     const reopened = [...document.querySelectorAll('#list .cs-row')]
       .filter((r) => r.classList.contains('open') && r.querySelector('.cs-preview') && r.querySelector('.cs-preview').textContent === preview);
     t(reopened.length === 1, `expanded row survives re-render (got ${reopened.length} matching open)`);
+
+    // regression: the DOM must be diffed, not rebuilt — existing nodes
+    // are reused so hover/selection/scroll survive an idle poll.
+    const before = rows()[0];
+    document.getElementById('pauseBtn').click();
+    await sleep(80);
+    const after = [...document.querySelectorAll('#list .cs-row')]
+      .find((r) => r.querySelector('.cs-preview') && r.querySelector('.cs-preview').textContent === preview);
+    t(before === after, 'row node is reused across re-render (no rebuild)');
+    t(document.querySelectorAll('#list .cs-group').length === 3, `group sections keyed correctly (got ${document.querySelectorAll('#list .cs-group').length})`);
   } catch (err) {
     out.push('FAIL exception: ' + (err && err.message));
   }

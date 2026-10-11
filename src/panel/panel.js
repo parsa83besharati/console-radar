@@ -21,6 +21,7 @@ import {
 import { prettyBody, toCurl as toCurlFor, canCurl } from '../shared/curl.js';
 import { copyText, showAlert, hideAlert, isAllowedIncognito, wireExpand } from '../shared/ui.js';
 import { slimEntry, syncExportCats as syncExportCatsFor } from '../shared/export.js';
+import { reconcile, signatureOf } from '../shared/dom.js';
 
 const TABS = [
   { id: 'all', label: 'All events' },
@@ -52,6 +53,7 @@ const state = {
   pending: [],
   collapsed: new Set(),   // collapsed stream sections (errors/warnings/logs/network)
   open: new Set(),        // expanded row ids — survives the 3s re-render
+  renderSig: '',          // last rendered stream signature (skips no-op DOM work)
   standalone: false,      // true when opened as a full-height tab (?tab=<id>)
   viewingSnapshot: null, // snapshot id when inspecting a saved view
   incognito: false,
@@ -496,6 +498,7 @@ function renderPinned() {
 function renderStream() {
   if (!state.enabled && !state.viewingSnapshot) {
     listEl.innerHTML = offEmptyHtml();
+    state.renderSig = '';
     return;
   }
   const source = state.viewingSnapshot
@@ -514,53 +517,79 @@ function renderStream() {
     else if (state.query || state.lockedOnly || state.filter !== 'all') msg = `No matches${state.query ? ` for “${escapeHtml(state.query)}”` : ''} — clear the search or switch filters.`;
     else msg = 'No entries yet. Interact with the page — console, errors, and fetch/XHR/WebSocket appear here live.';
     listEl.innerHTML = `<div class="cs-empty">${msg}</div>`;
+    state.renderSig = '';
     return;
   }
+
+  /* skip the whole DOM pass when nothing observable changed */
+  const sig = signatureOf(ordered, (e) => `${e.id}:${e.timestamp}:${state.filter}:${state.sort}:${state.query}:${state.groupSimilar}:${state.onlyTop}:${state.lockedOnly}:${state.waterfall}`);
+  if (sig === state.renderSig) return;
+  const scroller = $('mainScroll');
+  const prevTop = scroller ? scroller.scrollTop : 0;
+  const wasPinned = scroller ? scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 24 : true;
 
   const buckets = {};
   for (const g of GROUPS) buckets[g.id] = [];
   for (const e of ordered) buckets[groupOf(e)].push(e);
 
-  listEl.innerHTML = '';
-  for (const g of GROUPS) {
-    const items = buckets[g.id];
-    if (items.length === 0) continue;
-    const sec = document.createElement('section');
-    sec.className = `cs-group${state.collapsed.has(g.id) ? ' collapsed' : ''}`;
-    sec.dataset.group = g.id;
-    const head = document.createElement('button');
-    head.type = 'button';
-    head.className = 'cs-group-head';
-    head.setAttribute('aria-expanded', String(!state.collapsed.has(g.id)));
-    head.innerHTML =
-      `<span class="cs-group-dot"></span>` +
-      `<span class="cs-group-label">${escapeHtml(g.label)}</span>` +
-      `<span class="cs-group-n">${items.length}</span>` +
-      `<span class="cs-group-chevron">▾</span>`;
-    head.addEventListener('click', () => {
-      const collapsed = sec.classList.toggle('collapsed');
-      head.setAttribute('aria-expanded', String(!collapsed));
-      if (collapsed) state.collapsed.add(g.id);
-      else state.collapsed.delete(g.id);
-    });
-    const rowsWrap = document.createElement('div');
-    rowsWrap.className = 'cs-group-rows';
-    const frag = document.createDocumentFragment();
-    for (const grp of groupEntries(items)) {
-      const rep = state.sort === 'oldest' ? grp.items[0] : grp.items[grp.items.length - 1];
-      const orderedChildren = state.sort === 'oldest' ? grp.items : [...grp.items].reverse();
-      frag.appendChild(makeRow(rep, {
-        count: grp.items.length,
-        children: grp.items.length > 1 ? orderedChildren.slice(0, 8) : []
-      }));
-    }
-    rowsWrap.appendChild(frag);
-    sec.append(head, rowsWrap);
-    listEl.appendChild(sec);
+  /* sections, keyed by group id */
+  const sections = GROUPS.filter((g) => buckets[g.id].length > 0);
+  reconcile(listEl, sections,
+    (g) => g.id,
+    (g) => {
+      const sec = document.createElement('section');
+      sec.className = `cs-group${state.collapsed.has(g.id) ? ' collapsed' : ''}`;
+      sec.dataset.group = g.id;
+      const head = document.createElement('button');
+      head.type = 'button';
+      head.className = 'cs-group-head';
+      head.setAttribute('aria-expanded', String(!state.collapsed.has(g.id)));
+      head.innerHTML =
+        `<span class="cs-group-dot"></span>` +
+        `<span class="cs-group-label">${escapeHtml(g.label)}</span>` +
+        `<span class="cs-group-n">${buckets[g.id].length}</span>` +
+        `<span class="cs-group-chevron">▾</span>`;
+      head.addEventListener('click', () => {
+        const collapsed = sec.classList.toggle('collapsed');
+        head.setAttribute('aria-expanded', String(!collapsed));
+        if (collapsed) state.collapsed.add(g.id);
+        else state.collapsed.delete(g.id);
+        state.renderSig = ''; // force a rebuild so the new collapsed set is applied
+        refresh();
+      });
+      const rowsWrap = document.createElement('div');
+      rowsWrap.className = 'cs-group-rows';
+      sec.append(head, rowsWrap);
+      return sec;
+    },
+    (g) => `${buckets[g.id].length}:${state.collapsed.has(g.id) ? 'c' : 'e'}`);
+
+  /* rows inside each section, keyed by entry id (or group key) */
+  for (const g of sections) {
+    const sec = listEl.querySelector(`.cs-group[data-group="${g.id}"]`);
+    if (!sec) continue;
+    const n = sec.querySelector('.cs-group-n');
+    if (n) n.textContent = String(buckets[g.id].length);
+    const wrap = sec.querySelector('.cs-group-rows');
+    const groups = groupEntries(buckets[g.id]);
+    reconcile(wrap, groups,
+      (grp) => grp.key,
+      (grp) => {
+        const rep = state.sort === 'oldest' ? grp.items[0] : grp.items[grp.items.length - 1];
+        const orderedChildren = state.sort === 'oldest' ? grp.items : [...grp.items].reverse();
+        return makeRow(rep, {
+          count: grp.items.length,
+          children: grp.items.length > 1 ? orderedChildren.slice(0, 8) : []
+        });
+      },
+      (grp) => `${grp.items.length}:${(grp.items[grp.items.length - 1] || {}).id}`);
   }
-  const scroller = $('mainScroll');
-  if (state.autoScroll && scroller) {
-    scroller.scrollTop = state.sort === 'newest' ? 0 : scroller.scrollHeight;
+
+  state.renderSig = sig;
+  if (scroller) {
+    // keep the reader's place unless they were parked at the live edge
+    if (wasPinned && state.autoScroll) scroller.scrollTop = state.sort === 'newest' ? 0 : scroller.scrollHeight;
+    else scroller.scrollTop = prevTop;
   }
 }
 
@@ -1194,6 +1223,9 @@ $('openIgnoreOptions').addEventListener('click', () => {
 $('wfBtn').addEventListener('click', () => {
   state.waterfall = !state.waterfall;
   $('wfBtn').setAttribute('aria-pressed', String(state.waterfall));
+  // waterfall and stream share #list but not the keyed-node contract
+  listEl.innerHTML = '';
+  state.renderSig = '';
   renderStream();
 });
 

@@ -20,6 +20,7 @@ import {
 import { prettyBody, toCurl as toCurlFor, canCurl } from '../shared/curl.js';
 import { copyText, showAlert, hideAlert, isAllowedIncognito, wireExpand } from '../shared/ui.js';
 import { slimEntry, syncExportCats as syncExportCatsFor } from '../shared/export.js';
+import { reconcile, signatureOf } from '../shared/dom.js';
 
 const TABS = [
   { id: 'all', label: 'All' },
