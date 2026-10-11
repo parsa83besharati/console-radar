@@ -82,8 +82,14 @@ $syn = Join-Path $dir '.syn-har.html'
 Set-Content -Path $syn -Value $body
 Run-Case 'har' $syn '' 8000
 
-# --- DOM reconciliation unit tests ---
-$body = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
+# --- DOM reconciliation + row-grid geometry ---
+# stylesheets are required: the geometry checks measure real layout
+$body = '<!DOCTYPE html><html><head><meta charset="utf-8" />'
+$body += '<link rel="stylesheet" href="assets/styles/tokens.css" />'
+$body += '<link rel="stylesheet" href="assets/styles/base.css" />'
+$body += '<link rel="stylesheet" href="assets/styles/layout.css" />'
+$body += '<link rel="stylesheet" href="assets/styles/components.css" />'
+$body += '</head><body>'
 $body += '<script type="module" src="tests/cases/dom.test.js"></script>'
 $body += '</body></html>'
 $syn = Join-Path $dir '.syn-dom.html'

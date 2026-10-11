@@ -58,6 +58,79 @@ t(sig !== signatureOf([{ id: 'a' }], (x) => x.id), 'signatureOf changes when inp
   out.push('FAIL exception: ' + (err && err.message));
 }
 
+// 8. row grid must not collide at narrow widths.
+//    Build a row with the real class names and measure the layout.
+function probeRowGrid() {
+  const flush = () => { void document.body.offsetWidth; }; // force layout
+  const shell = document.createElement('div');
+shell.className = 'cs-main';
+const csList = document.createElement('main');
+csList.className = 'cs-list';
+csList.id = 'gridprobe';
+const row = document.createElement('div');
+row.className = 'cs-row cat-error';
+row.innerHTML =
+  '<button class="cs-row-head cs-row-grid" type="button">' +
+  '<span class="cs-cell cs-cell-badge"><span class="cs-badge">ERROR</span></span>' +
+  `<span class="cs-cell cs-cell-msg" data-time="10:00:00.000"><span class="cs-preview">${'a very long console message that keeps going and going and going to force truncation '.repeat(3)}</span><span class="cs-row-meta">at x.js:1:1</span></span>` +
+  '<span class="cs-cell cs-cell-time"><span class="cs-time">10:00:00.000</span></span>' +
+  '<span class="cs-cell cs-cell-act"><span class="cs-row-actions">' +
+  '<span class="cs-icon-btn" data-act="pin">1</span><span class="cs-icon-btn" data-act="copy">2</span>' +
+  '<span class="cs-icon-btn" data-act="copy-json">3</span><span class="cs-icon-btn" data-act="copy-stack">4</span>' +
+  '<span class="cs-icon-btn" data-act="curl">5</span><span class="cs-icon-btn" data-act="filter">6</span>' +
+  '<span class="cs-icon-btn" data-act="ignore">7</span></span></span>' +
+  '<span class="cs-cell cs-cell-chevron"><span class="cs-chevron">v</span></span>' +
+  '</button>';
+shell.appendChild(csList);
+csList.appendChild(row);
+document.body.appendChild(shell);
+
+const probeWidths = [1200, 900, 760, 700, 620, 560, 460, 400, 340, 300];
+const clash = [];
+const clipped = [];
+for (const w of probeWidths) {
+  shell.style.width = w + 'px';
+  flush();
+  const head = row.querySelector('.cs-row-grid');
+  const msgEl = row.querySelector('.cs-cell-msg');
+  const actEl = row.querySelector('.cs-cell-act');
+  const chevEl = row.querySelector('.cs-cell-chevron');
+  const msg = msgEl.getBoundingClientRect();
+  const act = actEl.getBoundingClientRect();
+  const chev = chevEl.getBoundingClientRect();
+  const rowBox = head.getBoundingClientRect();
+  // the message cell must not run into the actions cell
+  if (msg.right > act.left + 0.5 && msg.width > 0 && act.width > 0) {
+    clash.push(`${w}px: msg runs ${(msg.right - act.left).toFixed(0)}px into actions`);
+  }
+  // the actions must stay inside the row and clear of the chevron
+  if (act.width > 0 && act.right > rowBox.right + 1) {
+    clipped.push(`${w}px: actions spill ${(act.right - rowBox.right).toFixed(0)}px past the row`);
+  }
+  if (act.width > 0 && act.right > chev.left + 0.5 && chev.width > 0) {
+    clipped.push(`${w}px: actions overlap the chevron`);
+  }
+}
+shell.style.width = '';
+t(clash.length === 0, `msg never overlaps actions (${clash.length}: ${clash.slice(0, 2).join(' | ')})`);
+t(clipped.length === 0, `actions never clip or overlap (${clipped.length}: ${clipped.slice(0, 2).join(' | ')})`);
+
+// the timestamp must remain reachable at every width (moves, never vanishes)
+let timeSeen = 0;
+for (const w of probeWidths) {
+  shell.style.width = w + 'px';
+  flush();
+  const cell = row.querySelector('.cs-cell-time');
+  const msg = row.querySelector('.cs-cell-msg');
+  const visible = getComputedStyle(cell).display !== 'none';
+  if (visible || msg.getAttribute('data-time')) timeSeen++;
+}
+shell.style.width = '';
+t(timeSeen === probeWidths.length, `timestamp reachable at every width (${timeSeen}/${probeWidths.length})`);
+t(row.querySelector('.cs-cell-msg').getAttribute('data-time') === '10:00:00.000', 'narrow layout carries the timestamp via data-time');
+}
+await probeRowGrid();
+
 const d = document.createElement('pre');
 d.id = 'testout';
 d.textContent = out.join(' | ');

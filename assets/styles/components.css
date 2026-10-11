@@ -128,7 +128,7 @@
     minmax(0, 1fr)              /* message + meta */
     auto                       /* repeat count */
     92px                       /* timestamp */
-    auto                       /* row actions */
+    minmax(0, auto)             /* row actions */
     20px;                      /* chevron */
   align-items: center;
   column-gap: var(--space-3);
@@ -141,11 +141,67 @@
 .cs-row.pinned .cs-row-grid:hover { background: var(--surface-3); }
 
 .cs-cell { min-width: 0; display: flex; align-items: center; gap: var(--space-2); }
-.cs-cell-msg { flex-direction: column; align-items: stretch; gap: 1px; }
+.cs-cell-msg { flex-direction: column; align-items: stretch; gap: 1px; overflow: hidden; }
 .cs-cell-time { justify-content: flex-end; }
-.cs-cell-act { justify-content: flex-end; }
+.cs-cell-act { justify-content: flex-end; overflow: hidden; }
 .cs-cell-chevron { justify-content: center; }
 .cs-cell-badge .cs-badge { width: 100%; text-align: center; }
+
+/* ---- narrow panes ----
+   The row grid has a hard minimum width (badge + time + chevron + up
+   to 9 action buttons ~ 500px). In a narrow DevTools pane that
+   overflows and the time/actions columns collide. Shed the optional
+   columns as the container narrows so time and actions stay legible. */
+.cs-list { container-type: inline-size; container-name: cslist; }
+
+@container cslist (max-width: 760px) {
+  .cs-row-grid { grid-template-columns: 76px minmax(0, 1fr) auto 78px minmax(0, auto) 18px; column-gap: var(--space-2); }
+  .cs-icon-btn { min-width: 24px; height: 24px; padding: 0 4px; }
+  .cs-row-actions { gap: 2px; }
+}
+
+@container cslist (max-width: 620px) {
+  /* drop the secondary row actions; pin + copy stay */
+  .cs-icon-btn[data-act="copy-json"],
+  .cs-icon-btn[data-act="copy-stack"],
+  .cs-icon-btn[data-act="filter"],
+  .cs-icon-btn[data-act="ignore"] { display: none; }
+  .cs-row-grid { grid-template-columns: 70px minmax(0, 1fr) 72px minmax(0, auto) 18px; }
+  .cs-cell-count { display: none; }
+}
+
+@container cslist (max-width: 460px) {
+  /* last resort: move the timestamp under the message and hide the rest */
+  .cs-row-grid { grid-template-columns: 64px minmax(0, 1fr) minmax(0, auto) 16px; column-gap: var(--space-2); }
+  .cs-cell-time { display: none; }
+  .cs-icon-btn[data-act="curl"] { display: none; }
+  .cs-row-meta { display: none; }
+  .cs-cell-msg::after {
+    content: attr(data-time);
+    font-family: var(--mono); font-size: var(--fs-2xs);
+    color: var(--text-3); font-variant-numeric: tabular-nums;
+  }
+}
+
+@container cslist (max-width: 340px) {
+  /* visible cells: msg + time(hidden) + act + chevron -> 3 tracks */
+  .cs-row-grid { grid-template-columns: minmax(0, 1fr) minmax(0, auto) 16px; column-gap: var(--space-1); }
+  .cs-cell-badge { display: none; }
+  /* only pin + copy survive; everything else is available in the detail */
+  .cs-icon-btn[data-act="curl"] { display: none; }
+  .cs-icon-btn[data-act="copy-json"] { display: none; }
+  .cs-icon-btn[data-act="copy-stack"] { display: none; }
+  .cs-icon-btn[data-act="filter"] { display: none; }
+  .cs-icon-btn[data-act="ignore"] { display: none; }
+  .cs-row-actions { gap: 1px; }
+  .cs-icon-btn { min-width: 22px; height: 22px; }
+}
+
+@container cslist (max-width: 240px) {
+  .cs-row-grid { grid-template-columns: minmax(0, 1fr); }
+  .cs-cell-chevron { display: none; }
+  .cs-cell-act { display: none; }
+}
 
 .cs-badge {
   flex-shrink: 0;

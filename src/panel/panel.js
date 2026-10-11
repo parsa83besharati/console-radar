@@ -401,7 +401,7 @@ function makeRow(e, opts = {}) {
   row.innerHTML =
     `<button class="cs-row-head cs-row-grid" type="button">` +
     `<span class="cs-cell cs-cell-badge"><span class="cs-badge">${escapeHtml(String(badgeLabel(e)).slice(0, 12))}</span></span>` +
-    `<span class="cs-cell cs-cell-msg">` +
+    `<span class="cs-cell cs-cell-msg" data-time="${escapeHtml(formatTime(e.timestamp))}">` +
     `<span class="cs-preview" title="${escapeHtml(String(e.preview || '').slice(0, 1000))}">${escapeHtml(String(e.preview || '').slice(0, 400))}</span>` +
     (meta.length ? `<span class="cs-row-meta">${meta.map((m) => escapeHtml(m)).join('<span class="cs-meta-sep">·</span>')}</span>` : '') +
     `</span>` +
