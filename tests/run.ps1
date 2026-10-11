@@ -74,8 +74,16 @@ $syn = Join-Path $dir '.syn-imports.html'
 Set-Content -Path $syn -Value $body
 Run-Case 'imports' $syn '' 8000
 
+# --- HAR export (pure builder) ---
+$body = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
+$body += '<script type="module" src="tests/cases/har.test.js"></script>'
+$body += '</body></html>'
+$syn = Join-Path $dir '.syn-har.html'
+Set-Content -Path $syn -Value $body
+Run-Case 'har' $syn '' 8000
+
 # cleanup temp wrappers
-Remove-Item (Join-Path $dir 'src\panel\.syn-panel.html'), (Join-Path $dir 'src\popup\.syn-popup.html'), (Join-Path $dir 'src\options\.syn-options.html'), (Join-Path $dir 'src\background\.syn-background.html'), (Join-Path $dir '.syn-imports.html') -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $dir 'src\panel\.syn-panel.html'), (Join-Path $dir 'src\popup\.syn-popup.html'), (Join-Path $dir 'src\options\.syn-options.html'), (Join-Path $dir 'src\background\.syn-background.html'), (Join-Path $dir '.syn-imports.html'), (Join-Path $dir '.syn-har.html') -Force -ErrorAction SilentlyContinue
 
 Write-Output "----"
 if ($failed -gt 0) { Write-Output "FAILED: $failed / $cases cases"; exit 1 }

@@ -21,6 +21,7 @@ import { prettyBody, toCurl as toCurlFor, canCurl } from '../shared/curl.js';
 import { copyText, showAlert, hideAlert, isAllowedIncognito, wireExpand } from '../shared/ui.js';
 import { slimEntry, syncExportCats as syncExportCatsFor } from '../shared/export.js';
 import { reconcile, signatureOf } from '../shared/dom.js';
+import { buildHar } from '../shared/har.js';
 
 const TABS = [
   { id: 'all', label: 'All' },
@@ -811,6 +812,10 @@ function doExport(fmt) {
   const entries = selectedExportEntries();
   const base = `console-radar-tab-${state.tabId ?? 'unknown'}-${state.filter}`;
   if (fmt === 'pdf') { void openReport(entries); return; }
+  if (fmt === 'har') {
+    download(`${base}.har`, JSON.stringify(buildHar(entries, { site: state.host, url: state.tabUrl }), null, 2), 'application/json');
+    return;
+  }
   const { text, mime, ext } = exportText(entries, fmt);
   download(`${base}.${ext}`, text, mime);
 }

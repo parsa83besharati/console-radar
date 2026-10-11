@@ -22,6 +22,7 @@ import { prettyBody, toCurl as toCurlFor, canCurl } from '../shared/curl.js';
 import { copyText, showAlert, hideAlert, isAllowedIncognito, wireExpand } from '../shared/ui.js';
 import { slimEntry, syncExportCats as syncExportCatsFor } from '../shared/export.js';
 import { reconcile, signatureOf } from '../shared/dom.js';
+import { buildHar } from '../shared/har.js';
 
 const TABS = [
   { id: 'all', label: 'All events' },
@@ -1050,6 +1051,7 @@ function doExport(fmt) {
   else if (fmt === 'csv') download(`${base}.csv`, toCsv(entries), 'text/csv');
   else if (fmt === 'txt') download(`${base}.txt`, toTxt(entries), 'text/plain');
   else if (fmt === 'md') download(`${base}.md`, toMarkdown(entries), 'text/markdown');
+  else if (fmt === 'har') download(`${base}.har`, JSON.stringify(buildHar(entries, { site: state.host, url: state.tabUrl }), null, 2), 'application/json');
   else download(`${base}.html`, buildDocument(reportData(entries)), 'text/html');
 }
 
