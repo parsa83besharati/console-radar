@@ -85,51 +85,78 @@ shell.appendChild(csList);
 csList.appendChild(row);
 document.body.appendChild(shell);
 
-const probeWidths = [1200, 900, 760, 700, 620, 560, 460, 400, 340, 300];
+// 8. Row card must contain every cell at every width � no collision,
+    // nothing clipped, nothing hidden. The card grows taller instead.
+const probeWidths = [1200, 900, 760, 700, 620, 560, 460, 400, 340, 300, 240, 180];
 const clash = [];
 const clipped = [];
-for (const w of probeWidths) {
+const hidden = [];
+let grewTaller = false;
+const place = (w) => {
   shell.style.width = w + 'px';
   flush();
-  const head = row.querySelector('.cs-row-grid');
-  const msgEl = row.querySelector('.cs-cell-msg');
-  const actEl = row.querySelector('.cs-cell-act');
-  const chevEl = row.querySelector('.cs-cell-chevron');
-  const msg = msgEl.getBoundingClientRect();
-  const act = actEl.getBoundingClientRect();
-  const chev = chevEl.getBoundingClientRect();
-  const rowBox = head.getBoundingClientRect();
-  // the message cell must not run into the actions cell
-  if (msg.right > act.left + 0.5 && msg.width > 0 && act.width > 0) {
-    clash.push(`${w}px: msg runs ${(msg.right - act.left).toFixed(0)}px into actions`);
+  return row.querySelector('.cs-row-grid').getBoundingClientRect();
+};
+const wideBox = place(1200);
+for (const w of probeWidths) {
+  const rowBox = place(w);
+  if (rowBox.height > wideBox.height + 1) grewTaller = true;
+  const named = {
+    badge: row.querySelector('.cs-cell-badge'),
+    msg: row.querySelector('.cs-cell-msg'),
+    count: row.querySelector('.cs-cell-count'),
+    time: row.querySelector('.cs-cell-time'),
+    act: row.querySelector('.cs-cell-act'),
+    chev: row.querySelector('.cs-cell-chevron')
+  };
+  const boxes = {};
+  for (const k of Object.keys(named)) {
+    const el = named[k];
+    if (!el) continue;
+    if (getComputedStyle(el).display === 'none') { hidden.push(w + 'px:' + k); continue; }
+    boxes[k] = el.getBoundingClientRect();
   }
-  // the actions must stay inside the row and clear of the chevron
-  if (act.width > 0 && act.right > rowBox.right + 1) {
-    clipped.push(`${w}px: actions spill ${(act.right - rowBox.right).toFixed(0)}px past the row`);
+  for (const k of Object.keys(boxes)) {
+    const r = boxes[k];
+    if (r.width === 0) continue;
+    if (r.right > rowBox.right + 1 || r.left < rowBox.left - 1) {
+      clipped.push(w + 'px:' + k);
+    }
   }
-  if (act.width > 0 && act.right > chev.left + 0.5 && chev.width > 0) {
-    clipped.push(`${w}px: actions overlap the chevron`);
+  const keys = Object.keys(boxes);
+  for (let i = 0; i < keys.length; i++) {
+    for (let j = i + 1; j < keys.length; j++) {
+      const a = boxes[keys[i]], b = boxes[keys[j]];
+      if (a.width === 0 || b.width === 0) continue;
+      const sameLine = Math.abs(a.top - b.top) < Math.min(a.height, b.height) * 0.6;
+      if (sameLine && a.right > b.left + 0.5 && b.right > a.left + 0.5) {
+        clash.push(w + 'px:' + keys[i] + 'x' + keys[j]);
+      }
+    }
   }
 }
 shell.style.width = '';
-t(clash.length === 0, `msg never overlaps actions (${clash.length}: ${clash.slice(0, 2).join(' | ')})`);
-t(clipped.length === 0, `actions never clip or overlap (${clipped.length}: ${clipped.slice(0, 2).join(' | ')})`);
+t(clash.length === 0, `no cells overlap at any width (${clash.length}: ${clash.slice(0, 3).join(' ')})`);
+t(clipped.length === 0, `no cell spills out of the card (${clipped.length}: ${clipped.slice(0, 3).join(' ')})`);
+t(hidden.length === 0, `nothing hidden at any width (${hidden.length}: ${hidden.slice(0, 4).join(' ')})`);
+t(grewTaller, 'card grows taller as it narrows instead of colliding');
 
-// the timestamp must remain reachable at every width (moves, never vanishes)
-let timeSeen = 0;
-for (const w of probeWidths) {
-  shell.style.width = w + 'px';
-  flush();
-  const cell = row.querySelector('.cs-cell-time');
-  const msg = row.querySelector('.cs-cell-msg');
-  const visible = getComputedStyle(cell).display !== 'none';
-  if (visible || msg.getAttribute('data-time')) timeSeen++;
-}
+// every action button must survive at a very narrow width
+shell.style.width = '320px';
+flush();
+const btns = Array.prototype.slice.call(row.querySelectorAll('.cs-icon-btn'));
+const shown = btns.filter((b) => {
+  const r = b.getBoundingClientRect();
+  return getComputedStyle(b).display !== 'none' && r.width > 0 && r.height > 0;
+});
+t(shown.length === 7, `all 7 action buttons visible at 320px (got ${shown.length}/${btns.length})`);
+const actBox = row.querySelector('.cs-cell-act').getBoundingClientRect();
+const headBox = row.querySelector('.cs-row-grid').getBoundingClientRect();
+t(actBox.right <= headBox.right + 1, 'action cluster stays inside the card at 320px');
 shell.style.width = '';
-t(timeSeen === probeWidths.length, `timestamp reachable at every width (${timeSeen}/${probeWidths.length})`);
-t(row.querySelector('.cs-cell-msg').getAttribute('data-time') === '10:00:00.000', 'narrow layout carries the timestamp via data-time');
 }
-await probeRowGrid();
+
+probeRowGrid();
 
 const d = document.createElement('pre');
 d.id = 'testout';

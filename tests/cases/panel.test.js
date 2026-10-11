@@ -73,37 +73,22 @@
     t(new Set(previews).size === previews.length, `no duplicate rows (${previews.length} rows, ${new Set(previews).size} unique)`);
     t(document.querySelectorAll('#list .cs-group').length === 3, `group sections not duplicated (got ${document.querySelectorAll('#list .cs-group').length})`);
 
-    // regression: in a narrow pane the time and action columns must not
-    // collide. .cs-row clips overflow, so scrollWidth is useless —
-    // measure the actual laid-out boxes of the time and action cells.
+    // regression: a narrow pane must not hide any row action.
+    // (cell geometry is covered exhaustively in the dom case)
     const shell = document.querySelector('.cs-main');
-    const widths = [1200, 900, 760, 700, 620, 560, 460, 400, 340];
-    const collisions = [];
-    const overflows = [];
+    const widths = [1200, 700, 460, 340, 240];
+    const missing = [];
     for (const w of widths) {
       shell.style.width = w + 'px';
       await sleep(30);
       for (const head of document.querySelectorAll('#list .cs-row-grid')) {
-        const msg = head.querySelector('.cs-cell-msg');
-        const time = head.querySelector('.cs-cell-time');
-        const act = head.querySelector('.cs-cell-act');
-        if (!msg || !time || !act) continue;
-        const m = msg.getBoundingClientRect();
-        const a = act.getBoundingClientRect();
-        // the message cell must not run into the action cell
-        if (m.right > a.left + 0.5 && m.width > 0) {
-          collisions.push(`${w}px msg.right=${m.right.toFixed(0)} > act.left=${a.left.toFixed(0)}`);
+        for (const b of head.querySelectorAll('.cs-icon-btn')) {
+          if (getComputedStyle(b).display === 'none') missing.push(`${w}px:${b.dataset.act}`);
         }
-        // and the whole row must fit its container
-        const box = head.getBoundingClientRect();
-        const cs = getComputedStyle(head.parentElement);
-        const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-        if (a.right > box.right - pad + 1) overflows.push(`${w}px actions clipped by ${(a.right - (box.right - pad)).toFixed(0)}px`);
       }
     }
     shell.style.width = '';
-    t(collisions.length === 0, `time/actions never collide (${collisions.length} bad: ${collisions.slice(0, 2).join(' | ')})`);
-    t(overflows.length === 0, `action buttons never clipped (${overflows.length} bad: ${overflows.slice(0, 2).join(' | ')})`);
+    t(missing.length === 0, `no action hidden at any width (${missing.length}: ${missing.slice(0, 3).join(' ')})`);
     const before = rows()[0];
     document.getElementById('pauseBtn').click();
     await sleep(80);
