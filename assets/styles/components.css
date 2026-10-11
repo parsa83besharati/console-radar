@@ -141,8 +141,8 @@
 .cs-row.pinned .cs-row-grid:hover { background: var(--surface-3); }
 
 .cs-cell { min-width: 0; display: flex; align-items: center; gap: var(--space-2); }
-.cs-cell-badge { flex: 0 0 auto; min-width: 72px; }
-.cs-cell-msg { flex: 1 1 220px; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+.cs-cell-badge { flex: 0 1 auto; min-width: 64px; }
+.cs-cell-msg { flex: 1 1 140px; flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
 .cs-cell-count { flex: 0 0 auto; }
 .cs-cell-time { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
 .cs-cell-act { flex: 0 0 auto; }
@@ -154,11 +154,13 @@
 
 .cs-list { container-type: inline-size; container-name: cslist; }
 
-/* a fully free line for the actions when the pane is very narrow */
-@container cslist (max-width: 520px) {
+/* Give the actions their own row only when the pane is genuinely tiny.
+   The card already wraps by itself, so this is a last-resort tidy-up —
+   setting it too high made a normal DevTools pane look different from
+   the wide full view for no reason. */
+@container cslist (max-width: 400px) {
   .cs-cell-act { flex: 1 1 100%; order: 9; justify-content: flex-start; }
   .cs-cell-time { margin-left: 0; }
-  .cs-cell-badge { min-width: 64px; }
 }
 
 .cs-badge {

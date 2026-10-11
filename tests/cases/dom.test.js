@@ -158,6 +158,26 @@ shell.style.width = '';
 
 probeRowGrid();
 
+// The panel and the full view must look the same at normal pane widths:
+// the card stays on one line down to ~600px and only stacks below that.
+probeRowGrid();
+{
+  const probe = document.querySelector('.cs-row-grid');
+  if (probe) {
+    const shell = document.querySelector('.cs-main');
+    for (const w of [800, 640, 600]) {
+      shell.style.width = w + 'px';
+      void document.body.offsetWidth;
+      const msg = probe.querySelector('.cs-cell-msg').getBoundingClientRect();
+      const act = probe.querySelector('.cs-cell-act').getBoundingClientRect();
+      t(!(act.top > msg.top + 4), 'card is single-line at ' + w + 'px');
+    }
+    shell.style.width = '';
+  } else {
+    t(false, 'probe row available for pane-width checks');
+  }
+}
+
 const d = document.createElement('pre');
 d.id = 'testout';
 d.textContent = out.join(' | ');
