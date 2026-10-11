@@ -51,26 +51,31 @@
 
       <div class="cs-main">
         <div class="cs-toolbar">
-          <input class="cs-search" id="search" type="search" placeholder="Search messages, URLs, status, bodies…  ( press / to focus, /re/ for regex )" autocomplete="off" />
-          <select class="cs-select" id="scopeSelect" title="Restrict the search to one kind of field" aria-label="Search scope">
-            <option value="any">Any field</option>
-            <option value="url">URL only</option>
-            <option value="text">Message / body</option>
-            <option value="status">Status / method</option>
-          </select>
-          <select class="cs-select" id="sortSelect" title="Sort order" aria-label="Sort order">
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-            <option value="severity">Severity first</option>
-          </select>
-          <button class="cs-btn small" id="textBtn" type="button" aria-pressed="false" title="Compact single-line stream — fastest way to scan a large buffer">Text view</button>
-          <button class="cs-btn small" id="wfBtn" type="button" aria-pressed="false" title="Timeline view of network requests with duration bars">Waterfall</button>
-          <button class="cs-btn small" id="reloadBtn" type="button" title="Reload the inspected page (captures from page start once enabled)">Reload page</button>
-          <label class="cs-check"><input type="checkbox" id="onlyTop" /> Top frame</label>
-          <label class="cs-check"><input type="checkbox" id="lockedOnly" /> Locked only</label>
-          <label class="cs-check"><input type="checkbox" id="groupSimilar" checked /> Group</label>
-          <label class="cs-check"><input type="checkbox" id="regexMode" /> Regex</label>
-          <label class="cs-check"><input type="checkbox" id="trustSite" /> Always on</label>
+          <div class="cs-toolbar-row">
+            <input class="cs-search" id="search" type="search" placeholder="Search…  ( press / to focus, /re/ for regex )" autocomplete="off" />
+            <select class="cs-select" id="scopeSelect" title="Restrict the search to one kind of field" aria-label="Search scope">
+              <option value="any">Any field</option>
+              <option value="url">URL only</option>
+              <option value="text">Message / body</option>
+              <option value="status">Status / method</option>
+            </select>
+            <select class="cs-select" id="sortSelect" title="Sort order" aria-label="Sort order">
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="severity">Severity first</option>
+            </select>
+          </div>
+          <div class="cs-toolbar-row cs-toolbar-toggles">
+            <button class="cs-btn small" id="textBtn" type="button" aria-pressed="false" title="Compact single-line stream — fastest way to scan a large buffer">Text view</button>
+            <button class="cs-btn small" id="wfBtn" type="button" aria-pressed="false" title="Timeline view of network requests with duration bars">Waterfall</button>
+            <button class="cs-btn small" id="reloadBtn" type="button" title="Reload the inspected page (captures from page start once enabled)">Reload page</button>
+            <span class="cs-toolbar-div" aria-hidden="true"></span>
+            <label class="cs-check" title="Only entries from the top frame (hide iframes)"><input type="checkbox" id="onlyTop" /> Top frame</label>
+            <label class="cs-check" title="Show only locked entries"><input type="checkbox" id="lockedOnly" /> Locked only</label>
+            <label class="cs-check" title="Collapse repeated messages into one row with a count"><input type="checkbox" id="groupSimilar" checked /> Group similar</label>
+            <label class="cs-check" title="Treat the search box as a regular expression"><input type="checkbox" id="regexMode" /> Regex</label>
+            <label class="cs-check" title="Automatically re-enable monitoring on this site"><input type="checkbox" id="trustSite" /> Always on</label>
+          </div>
         </div>
 
         <div class="cs-banner" id="alertBanner"></div>

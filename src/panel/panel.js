@@ -399,13 +399,15 @@ function makeRow(e, opts = {}) {
   const filterMap = { error: 'errors', warning: 'warnings', log: 'logs', debug: 'logs', 'network-sent': 'sent', 'network-received': 'received' };
   const filterVal = filterMap[cat] || 'all';
   row.innerHTML =
-    `<button class="cs-row-head" type="button">` +
-    `<span class="cs-row-top">` +
-    `<span class="cs-badge">${escapeHtml(String(badgeLabel(e)).slice(0, 12))}</span>` +
+    `<button class="cs-row-head cs-row-grid" type="button">` +
+    `<span class="cs-cell cs-cell-badge"><span class="cs-badge">${escapeHtml(String(badgeLabel(e)).slice(0, 12))}</span></span>` +
+    `<span class="cs-cell cs-cell-msg">` +
     `<span class="cs-preview" title="${escapeHtml(String(e.preview || '').slice(0, 1000))}">${escapeHtml(String(e.preview || '').slice(0, 400))}</span>` +
-    (opts.count && opts.count > 1 ? `<span class="cs-count-badge">×${opts.count}</span>` : '') +
-    `<span class="cs-time">${escapeHtml(formatTime(e.timestamp))}</span>` +
-    `<span class="cs-row-actions">` +
+    (meta.length ? `<span class="cs-row-meta">${meta.map((m) => escapeHtml(m)).join('<span class="cs-meta-sep">·</span>')}</span>` : '') +
+    `</span>` +
+    (opts.count && opts.count > 1 ? `<span class="cs-cell cs-cell-count"><span class="cs-count-badge">×${opts.count}</span></span>` : '') +
+    `<span class="cs-cell cs-cell-time"><span class="cs-time">${escapeHtml(formatTime(e.timestamp))}</span></span>` +
+    `<span class="cs-cell cs-cell-act"><span class="cs-row-actions">` +
     `<span class="cs-icon-btn${pinned ? ' active' : ''}" data-act="pin" title="${pinned ? 'Unlock' : 'Lock (keep on clear)'}">${pinned ? '★' : '☆'}</span>` +
     `<span class="cs-icon-btn" data-act="copy" title="Copy preview">⧉</span>` +
     `<span class="cs-icon-btn" data-act="copy-json" title="Copy full JSON">{ }</span>` +
@@ -414,10 +416,8 @@ function makeRow(e, opts = {}) {
     `<span class="cs-icon-btn" data-act="filter" title="Filter by this type">⊘</span>` +
     `<span class="cs-icon-btn" data-act="ignore" title="Ignore similar entries on this site">🚫</span>` +
     (opts.reorder ? `<span class="cs-icon-btn" data-act="up" title="Move up">↑</span><span class="cs-icon-btn" data-act="down" title="Move down">↓</span>` : '') +
-    `</span>` +
-    `<span class="cs-chevron">▶</span>` +
-    `</span>` +
-    (meta.length ? `<span class="cs-row-meta">${meta.map((m) => escapeHtml(m)).join('<span class="cs-meta-sep">·</span>')}</span>` : '') +
+    `</span></span>` +
+    `<span class="cs-cell cs-cell-chevron"><span class="cs-chevron">▶</span></span>` +
     `</button>` +
     `<div class="cs-detail">${detailHtml(e)}${(opts.children || []).map((c) =>
       `<div class="cs-child">${escapeHtml(formatTime(c.timestamp))} — ${escapeHtml(String(c.preview || '').slice(0, 220))}</div>`).join('')}</div>`;

@@ -2,11 +2,24 @@
 
 /* ========================== LAYER 4 — COMPONENTS ========================== */
 
-/* ---- toolbars ---- */
-.cs-toolbar { flex: none; display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; padding: var(--space-3) var(--space-5) 0; }
-.cs-toolbar.second { padding-top: 6px; }
+/* ---- toolbars ----
+   Two deliberate rows: search/controls on top, view toggles below.
+   Nothing wraps raggedly on a narrow DevTools pane. */
+.cs-toolbar {
+  flex: none;
+  display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-3) var(--space-5) var(--space-3);
+}
+.cs-toolbar-row { display: flex; gap: var(--space-2); align-items: center; }
+.cs-toolbar-toggles { flex-wrap: wrap; row-gap: var(--space-2); }
+.cs-toolbar-div {
+  width: 1px; align-self: stretch; margin: 2px var(--space-2);
+  background: var(--border);
+}
+.cs-toolbar.second { padding-top: 0; }
+.cs-toolbar .cs-search { flex: 1 1 200px; min-width: 120px; }
 .cs-spacer { flex: 1; }
-.cs-tabs { flex: none; display: flex; gap: var(--space-2); padding: 9px var(--space-5) 0; overflow-x: auto; scrollbar-width: none; }
+.cs-tabs { flex: none; display: flex; gap: var(--space-2); padding: var(--space-3) var(--space-5) 0; overflow-x: auto; scrollbar-width: none; }
 .cs-tabs::-webkit-scrollbar { display: none; }
 .cs-tab {
   display: inline-flex; align-items: center; gap: var(--space-2);
@@ -91,10 +104,10 @@
 .cs-group.collapsed .cs-group-rows { display: none; }
 .cs-group-rows { display: flex; flex-direction: column; gap: 5px; padding: 6px 0 var(--space-4); }
 
-/* ---- data rows (two-line cards) ----
-   Flat by default: hover only deepens the border (no shadow lift),
-   open rows get an accent border. Severity lives in the 3px left rail
-   + badge — scannable without rainbow noise. */
+/* ---- data rows ----
+   Grid, not flow: badge / message / count / time / actions sit in the
+   same columns on every row, so the eye scans straight down instead of
+   reading ragged edges. Severity lives in the 3px left rail + badge. */
 .cs-row {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -108,28 +121,37 @@
 .cs-row.pinned { background: var(--pin-bg); border-color: var(--pin-border); border-left-color: var(--pin); }
 .cs-row.dragging { opacity: 0.5; }
 
-.cs-row-head {
-  display: flex; flex-direction: column; gap: var(--space-1);
-  width: 100%; padding: 12px var(--space-5);
+.cs-row-grid {
+  display: grid;
+  grid-template-columns:
+    84px                       /* severity badge */
+    minmax(0, 1fr)              /* message + meta */
+    auto                       /* repeat count */
+    92px                       /* timestamp */
+    auto                       /* row actions */
+    20px;                      /* chevron */
+  align-items: center;
+  column-gap: var(--space-3);
+  width: 100%;
+  padding: 9px var(--space-4) 9px calc(var(--space-4) + 3px);
   text-align: left; background: none; border: 0; color: inherit;
   cursor: pointer; font-family: var(--font); font-size: var(--fs-md);
 }
-.cs-row-head:hover { background: var(--surface-2); }
-.cs-row.pinned .cs-row-head:hover { background: var(--surface-3); }
-.cs-row-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.cs-row-meta {
-  display: flex; align-items: center; gap: var(--space-2); min-width: 0;
-  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-3);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.cs-meta-sep { color: var(--border-2); }
+.cs-row-grid:hover { background: var(--surface-2); }
+.cs-row.pinned .cs-row-grid:hover { background: var(--surface-3); }
 
-.cs-time { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.cs-cell { min-width: 0; display: flex; align-items: center; gap: var(--space-2); }
+.cs-cell-msg { flex-direction: column; align-items: stretch; gap: 1px; }
+.cs-cell-time { justify-content: flex-end; }
+.cs-cell-act { justify-content: flex-end; }
+.cs-cell-chevron { justify-content: center; }
+.cs-cell-badge .cs-badge { width: 100%; text-align: center; }
+
 .cs-badge {
   flex-shrink: 0;
   font-size: var(--fs-2xs); font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
   padding: 2px 7px; border-radius: var(--radius-xs);
-  white-space: nowrap;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .cs-count-badge {
   flex-shrink: 0;
@@ -139,10 +161,16 @@
   font-variant-numeric: tabular-nums;
 }
 .cs-preview {
-  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: var(--mono); font-size: var(--fs-md); color: var(--text);
 }
-.cs-src { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-time { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.cs-row-meta {
+  min-width: 0; display: flex; align-items: center; gap: var(--space-2);
+  font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cs-meta-sep { color: var(--border-2); }
 
 /* row actions: always visible at 45% — never fully hidden (affordance +
    keyboard/touch users); full strength on hover / focus / open */
@@ -150,11 +178,11 @@
 .cs-row:hover .cs-row-actions, .cs-row:focus-within .cs-row-actions, .cs-row.open .cs-row-actions { opacity: 1; }
 .cs-icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  min-width: 28px; height: 28px; padding: 0 6px;
+  min-width: 26px; height: 26px; padding: 0 6px;
   font-size: var(--fs-sm); line-height: 1; color: var(--text-2);
   background: var(--surface);
   border: 1px solid var(--border-2);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   cursor: pointer;
   transition: border-color var(--t-fast) ease, color var(--t-fast) ease, background var(--t-fast) ease;
 }

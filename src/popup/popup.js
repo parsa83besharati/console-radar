@@ -285,22 +285,22 @@ function makeRow(e, count = 1) {
   row.className = `cs-row cat-${String(e.category || 'log').replace(/[^a-z-]/g, '') || 'log'}${pinned ? ' pinned' : ''}`;
   const meta = metaOf(e);
   row.innerHTML =
-    `<button class="cs-row-head" type="button">` +
-    `<span class="cs-row-top">` +
-    `<span class="cs-badge">${escapeHtml(String(badgeLabel(e)).slice(0, 12))}</span>` +
+    `<button class="cs-row-head cs-row-grid" type="button">` +
+    `<span class="cs-cell cs-cell-badge"><span class="cs-badge">${escapeHtml(String(badgeLabel(e)).slice(0, 12))}</span></span>` +
+    `<span class="cs-cell cs-cell-msg">` +
     `<span class="cs-preview">${escapeHtml(String(e.preview || '').slice(0, 300))}</span>` +
-    (count > 1 ? `<span class="cs-count-badge">×${count}</span>` : '') +
-    `<span class="cs-time">${escapeHtml(formatTime(e.timestamp))}</span>` +
-    `<span class="cs-row-actions">` +
+    (meta.length ? `<span class="cs-row-meta">${meta.map((m) => escapeHtml(m)).join('<span class="cs-meta-sep">·</span>')}</span>` : '') +
+    `</span>` +
+    (count > 1 ? `<span class="cs-cell cs-cell-count"><span class="cs-count-badge">×${count}</span></span>` : '') +
+    `<span class="cs-cell cs-cell-time"><span class="cs-time">${escapeHtml(formatTime(e.timestamp))}</span></span>` +
+    `<span class="cs-cell cs-cell-act"><span class="cs-row-actions">` +
     `<span class="cs-icon-btn${pinned ? ' active' : ''}" data-act="pin" title="Lock / unlock">${pinned ? '★' : '☆'}</span>` +
     `<span class="cs-icon-btn" data-act="copy" title="Copy preview">⧉</span>` +
     `<span class="cs-icon-btn" data-act="copy-json" title="Copy full JSON">{ }</span>` +
     (canCurl(e) ? `<span class="cs-icon-btn" data-act="curl" title="Copy as cURL">cURL</span>` : '') +
     `<span class="cs-icon-btn" data-act="ignore" title="Ignore similar entries on this site">🚫</span>` +
-    `</span>` +
-    `<span class="cs-chevron">▶</span>` +
-    `</span>` +
-    (meta.length ? `<span class="cs-row-meta">${meta.map((m) => escapeHtml(m)).join('<span class="cs-meta-sep">·</span>')}</span>` : '') +
+    `</span></span>` +
+    `<span class="cs-cell cs-cell-chevron"><span class="cs-chevron">▶</span></span>` +
     `</button>` +
     `<div class="cs-detail">${detailHtml(e)}</div>`;
   wireExpand(row, row.querySelector('.cs-row-head'), e.id, state.open);
