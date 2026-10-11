@@ -24,9 +24,12 @@ export function reconcile(container, items, keyOf, create, sigOf) {
   }
 
   const existing = new Map();
+  // Drop orphans (children with no data-key) BEFORE taking the cursor,
+  // otherwise `cursor` can reference a node we just removed.
   for (const child of Array.from(container.children)) {
     const key = child.dataset && child.dataset.key;
     if (key !== undefined) existing.set(String(key), child);
+    else container.removeChild(child);
   }
 
   let cursor = container.firstElementChild;
@@ -34,8 +37,13 @@ export function reconcile(container, items, keyOf, create, sigOf) {
     let node = existing.get(key);
     const sig = sigOf ? String(sigOf(item)) : '';
     if (node && sigOf && node.dataset.sig !== sig) {
+      // Content changed: replace in place. The old node MUST be
+      // removed, or it lingers in the DOM and every re-render adds
+      // another copy (the "entries keep coming back" bug).
+      if (node === cursor) cursor = node.nextElementSibling;
+      if (node.parentNode === container) container.removeChild(node);
       existing.delete(key);
-      node = null; // content changed -> rebuild below
+      node = null;
     }
     if (node) {
       existing.delete(key);
@@ -48,6 +56,8 @@ export function reconcile(container, items, keyOf, create, sigOf) {
       cursor = cursor.nextElementSibling;
       continue;
     }
+    // `cursor` may have been detached by the cleanup above; fall back to append
+    if (cursor && cursor.parentNode !== container) cursor = null;
     container.insertBefore(node, cursor);
   }
   // anything left in `existing` is gone from the data set

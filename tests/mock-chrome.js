@@ -17,12 +17,21 @@
   ];
 
   const calls = { set: [], created: [] };
+  const messageListeners = [];
   globalThis.chrome = {
     runtime: {
-      onMessage: { addListener(fn) { globalThis.__onMessage = fn; } },
+      onMessage: { addListener(fn) { messageListeners.push(fn); globalThis.__onMessage = fn; } },
       getURL: (p) => 'chrome-extension://test/' + p,
       openOptionsPage: async () => {},
       sendMessage: async (msg) => {
+        // broadcasts (CONSOLE_SCOPE_NEW) must reach registered listeners,
+        // exactly like the real runtime does
+        if (msg && msg.type === 'CONSOLE_SCOPE_NEW') {
+          for (const fn of messageListeners) {
+            try { fn(msg, { tab: { id: msg.tabId, url: 'https://example.com/app' } }, () => {}); } catch { /* listener threw */ }
+          }
+          return { ok: true };
+        }
         if (msg.type === 'CONSOLE_SCOPE_STATE') return { ok: true, enabled: true, trusted: false, host: 'example.com', maxBuffer: 1000 };
         if (msg.type === 'CONSOLE_SCOPE_GET') return { ok: true, entries: ENTRIES, counts: { total: ENTRIES.length, errors: 1, warnings: 1, logs: 1, netSent: 1, netReceived: 1 }, maxBuffer: 1000, enabled: true };
         if (msg.type === 'CONSOLE_SCOPE_DASHBOARD') return { ok: true, tabs: DASH_TABS };

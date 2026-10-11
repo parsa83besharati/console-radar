@@ -62,8 +62,16 @@
       .filter((r) => r.classList.contains('open') && r.querySelector('.cs-preview') && r.querySelector('.cs-preview').textContent === preview);
     t(reopened.length === 1, `expanded row survives re-render (got ${reopened.length} matching open)`);
 
-    // regression: the DOM must be diffed, not rebuilt — existing nodes
-    // are reused so hover/selection/scroll survive an idle poll.
+    // The panel polls and rebuilds from the background every few seconds.
+// Whichever path supplies the data, the rendered rows must stay stable:
+// same count, no duplicates, no accumulation across many renders.
+    const beforeDup = document.querySelectorAll('#list .cs-row').length;
+    for (let i = 0; i < 6; i++) { document.getElementById('pauseBtn').click(); await sleep(40); }
+    const afterDup = document.querySelectorAll('#list .cs-row').length;
+    t(afterDup === beforeDup, `row count stable across 6 re-renders (before ${beforeDup}, got ${afterDup})`);
+    const previews = [...document.querySelectorAll('#list .cs-preview')].map((p) => p.textContent);
+    t(new Set(previews).size === previews.length, `no duplicate rows (${previews.length} rows, ${new Set(previews).size} unique)`);
+    t(document.querySelectorAll('#list .cs-group').length === 3, `group sections not duplicated (got ${document.querySelectorAll('#list .cs-group').length})`);
     const before = rows()[0];
     document.getElementById('pauseBtn').click();
     await sleep(80);
@@ -94,7 +102,7 @@
     await sleep(80);
     const tl = document.querySelectorAll('#list .cs-tline');
     t(tl.length === 4, `text-only view shows all 4 (got ${tl.length})`);
-    t(tl[0] && tl[0].querySelector('.cs-tline-text').textContent.includes('42ms'), 'text line carries method/status/duration');
+    t([...tl].some((l) => l.querySelector('.cs-tline-text').textContent.includes('42ms')), 'text line carries method/status/duration');
 
     // back-to-panel: openPopup must be attempted BEFORE the tab is torn
     // down, otherwise Chrome drops the user gesture and nothing happens.

@@ -1148,6 +1148,7 @@ async function fetchLogs() {
     if (res && res.ok) {
       state.enabled = res.enabled === true;
       state.entries = Array.isArray(res.entries) ? res.entries : [];
+      state.renderSig = '';
       renderEnable();
       refresh();
     }
@@ -1163,6 +1164,7 @@ function onNewEntry(entry) {
   }
   state.entries.push(entry);
   if (state.entries.length > 5000) state.entries.splice(0, state.entries.length - 5000);
+  state.renderSig = ''; // new data — invalidate the render short-circuit
   refresh();
 }
 
@@ -1271,6 +1273,7 @@ $('pauseBtn').addEventListener('click', () => {
     state.entries.push(...state.pending);
     if (state.entries.length > 5000) state.entries.splice(0, state.entries.length - 5000);
     state.pending = [];
+    state.renderSig = '';
   }
   refresh();
 });
@@ -1282,6 +1285,7 @@ $('clearBtn').addEventListener('click', async () => {
   state.entries = [];
   state.pending = [];
   state.viewingSnapshot = null;
+  state.renderSig = '';
   refresh();
 });
 
