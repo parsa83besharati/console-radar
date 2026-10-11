@@ -13,7 +13,7 @@ import {
 import {
   escapeHtml, formatTime, badgeLabel, isNetwork,
   groupOf, metaOf, normalizeTheme, sorted as sortedBy,
-  formatBytes, timeTicks, formatTick
+  formatBytes, timeTicks, formatTick, buildQueryMatcher, textLine, SEARCH_SCOPES
 } from '../shared/format.js';
 import {
   escapeRe, compilePatterns, isIgnored as isEntryIgnored, readIgnoreRules
@@ -43,6 +43,8 @@ const state = {
   snapshots: [],       // Array<{id,name,createdAt,tabUrl,count,entries}>
   filter: 'all',
   query: '',
+  scope: 'any',         // which fields the search matches: any/url/text/status
+  textOnly: false,      // compact single-line stream for large buffers
   regexMode: false,
   sort: 'newest',
   onlyTop: false,
@@ -90,27 +92,7 @@ function matchesFilter(e, filter) {
 }
 
 function queryMatcher() {
-  const q = state.query;
-  if (!q) return () => true;
-  const useRegex = state.regexMode || (q.startsWith('/') && q.length > 2);
-  if (useRegex) {
-    try {
-      const body = q.startsWith('/') ? q.replace(/^\/(.*)\/?$/, '$1') : q;
-      const re = new RegExp(body, 'i');
-      return (e) => re.test(hay(e));
-    } catch { /* invalid regex -> fall back to plain search */ }
-  }
-  const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
-  return (e) => {
-    const h = hay(e).toLowerCase();
-    return toks.every((t) => h.includes(t));
-  };
-}
-
-function hay(e) {
-  return [e.preview, e.message, e.url, e.pageUrl, e.stack, e.requestBodyPreview,
-    e.responseBodyPreview, e.status, e.method, e.transport, e.filename]
-    .filter(Boolean).map(String).join('\n');
+  return buildQueryMatcher({ query: state.query, scope: state.scope, regexMode: state.regexMode });
 }
 
 function currentIgnorePatterns() {
@@ -370,6 +352,8 @@ function detailHtml(e) {
   if (e.method) kv.push(['Method', e.method]);
   if (e.status !== undefined) kv.push(['Status', `${e.status}${e.statusText ? ` ${e.statusText}` : ''}`]);
   if (e.durationMs !== undefined) kv.push(['Duration', `${e.durationMs} ms`]);
+  const size = formatBytes(e.sizeBytes);
+  if (size) kv.push(['Size', size]);
   kv.push(['Time', e.isoTime || new Date(e.timestamp).toISOString()]);
   if (e.message) kv.push(['Message', String(e.message).slice(0, 3000)]);
   if (e.filename) kv.push(['Location', `${e.filename}${e.lineno != null ? `:${e.lineno}` : ''}${e.colno != null ? `:${e.colno}` : ''}`]);
@@ -495,6 +479,45 @@ function renderPinned() {
   });
 }
 
+/* ---------------- text-only (compact) stream ---------------- */
+
+/**
+ * Dense single-line view for scanning large buffers: one line per
+ * entry, no cards, no grouping. Clicking a line opens the same detail
+ * drawer, so it stays a full-fidelity view — just visually compact.
+ */
+function renderTextStream(ordered) {
+  if (ordered.length === 0) {
+    listEl.innerHTML = `<div class="cs-empty">No matches — clear the search or switch filters.</div>`;
+    state.renderSig = '';
+    return;
+  }
+  const sig = signatureOf(ordered, (e) => `${e.id}:${e.timestamp}:${state.filter}:${state.sort}:${state.query}:${state.scope}:${state.regexMode}:${state.onlyTop}:${state.lockedOnly}`);
+  if (sig === state.renderSig) return;
+  const scroller = $('mainScroll');
+  const prevTop = scroller ? scroller.scrollTop : 0;
+  const wasPinned = scroller ? scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 24 : true;
+
+  reconcile(listEl, ordered,
+    (e) => e.id,
+    (e) => {
+      const line = document.createElement('div');
+      line.className = `cs-tline cat-${String(e.category || 'log').replace(/[^a-z-]/g, '') || 'log'}`;
+      line.innerHTML =
+        `<button class="cs-tline-hit" type="button" title="${escapeHtml(String(e.url || e.preview || '').slice(0, 500))}">` +
+        `<span class="cs-tline-text">${escapeHtml(textLine(e))}</span>` +
+        `</button>`;
+      wireExpand(line, line.querySelector('.cs-tline-hit'), e.id, state.open);
+      return line;
+    });
+
+  state.renderSig = sig;
+  if (scroller) {
+    if (wasPinned && state.autoScroll) scroller.scrollTop = state.sort === 'newest' ? 0 : scroller.scrollHeight;
+    else scroller.scrollTop = prevTop;
+  }
+}
+
 function renderStream() {
   if (!state.enabled && !state.viewingSnapshot) {
     listEl.innerHTML = offEmptyHtml();
@@ -510,7 +533,9 @@ function renderStream() {
     const ids = pinnedIds();
     list = list.filter((e) => ids.has(e.id));
   }
+  // text-only streams every visible entry (no grouping, no card chrome)
   const ordered = sorted(list).slice(-800);
+  if (state.textOnly) { renderTextStream(ordered); return; }
   if (ordered.length === 0) {
     let msg;
     if (state.viewingSnapshot) msg = 'Snapshot is empty for this filter.';
@@ -916,9 +941,9 @@ function visibleForExport() {
 
 function toCsv(entries) {
   const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-  const header = 'timestamp,isoTime,category,kind,level,method,status,durationMs,url,message,preview,pinned';
+  const header = 'timestamp,isoTime,category,kind,level,method,status,durationMs,sizeBytes,url,message,preview,pinned';
   const lines = entries.map((e) => [e.timestamp, e.isoTime, e.category, e.kind, e.level || '', e.method || '',
-    e.status ?? '', e.durationMs ?? '', e.url || e.pageUrl || '',
+    e.status ?? '', e.durationMs ?? '', e.sizeBytes ?? '', e.url || e.pageUrl || '',
     (e.message || '').replace(/\r?\n/g, ' '), (e.preview || '').replace(/\r?\n/g, ' '),
     pinnedIds().has(e.id) ? 'yes' : 'no'].map(esc).join(','));
   return [header, ...lines].join('\n');
@@ -1154,7 +1179,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 /* ---------------- wiring ---------------- */
 
-$('search').addEventListener('input', (e) => { state.query = e.target.value.trim(); state.viewingSnapshot = null; renderStream(); renderPaused(); });
+$('search').addEventListener('input', (e) => { state.query = e.target.value.trim(); state.viewingSnapshot = null; state.renderSig = ''; renderStream(); renderPaused(); });
+$('scopeSelect').addEventListener('change', (e) => { state.scope = e.target.value; state.renderSig = ''; renderStream(); });
+$('textBtn').addEventListener('click', () => {
+  state.textOnly = !state.textOnly;
+  $('textBtn').setAttribute('aria-pressed', String(state.textOnly));
+  listEl.innerHTML = '';
+  state.renderSig = '';
+  renderStream();
+});
 $('regexMode').addEventListener('change', (e) => { state.regexMode = e.target.checked; renderStream(); });
 $('sortSelect').addEventListener('change', (e) => { state.sort = e.target.value; renderStream(); });
 $('onlyTop').addEventListener('change', (e) => { state.onlyTop = e.target.checked; renderStream(); renderPinned(); });

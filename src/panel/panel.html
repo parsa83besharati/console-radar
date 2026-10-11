@@ -52,11 +52,18 @@
       <div class="cs-main">
         <div class="cs-toolbar">
           <input class="cs-search" id="search" type="search" placeholder="Search messages, URLs, status, bodies…  ( press / to focus, /re/ for regex )" autocomplete="off" />
+          <select class="cs-select" id="scopeSelect" title="Restrict the search to one kind of field" aria-label="Search scope">
+            <option value="any">Any field</option>
+            <option value="url">URL only</option>
+            <option value="text">Message / body</option>
+            <option value="status">Status / method</option>
+          </select>
           <select class="cs-select" id="sortSelect" title="Sort order" aria-label="Sort order">
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
             <option value="severity">Severity first</option>
           </select>
+          <button class="cs-btn small" id="textBtn" type="button" aria-pressed="false" title="Compact single-line stream — fastest way to scan a large buffer">Text view</button>
           <button class="cs-btn small" id="wfBtn" type="button" aria-pressed="false" title="Timeline view of network requests with duration bars">Waterfall</button>
           <button class="cs-btn small" id="reloadBtn" type="button" title="Reload the inspected page (captures from page start once enabled)">Reload page</button>
           <label class="cs-check"><input type="checkbox" id="onlyTop" /> Top frame</label>

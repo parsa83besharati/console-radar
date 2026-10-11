@@ -59,6 +59,8 @@ export function metaOf(e) {
     if (e.method) parts.push(String(e.method).toUpperCase());
     if (e.status !== undefined && e.status !== null && e.status !== '') parts.push(String(e.status) + (e.statusText ? ` ${e.statusText}` : ''));
     if (e.durationMs !== undefined && e.durationMs !== null) parts.push(`${e.durationMs} ms`);
+    const size = formatBytes(e.sizeBytes);
+    if (size) parts.push(size);
     if (parts.length) bits.push(parts.join(' · '));
   }
   const src = sourceOf(e);
@@ -115,4 +117,70 @@ export function formatTick(ms) {
   if (v < 1000) return `${Math.round(v)}ms`;
   const s = v / 1000;
   return `${Number.isInteger(s) ? s : s.toFixed(1)}s`;
+}
+
+/**
+ * Flatten an entry to one line for the compact "text-only" stream:
+ * `HH:MM:SS.mmm BADGE  message  —  METHOD url 200 (42ms, 1.2 kB)`
+ */
+export function textLine(e) {
+  const time = formatTime(e.timestamp);
+  const badge = String(badgeLabel(e)).slice(0, 12);
+  const msg = String(e.preview || e.message || '').replace(/\s+/g, ' ').trim();
+  let tail = '';
+  if (isNetwork(e)) {
+    const bits = [];
+    if (e.method) bits.push(String(e.method).toUpperCase());
+    if (e.status !== undefined && e.status !== null && e.status !== '') bits.push(String(e.status));
+    if (e.durationMs !== undefined && e.durationMs !== null) bits.push(`${e.durationMs}ms`);
+    const size = formatBytes(e.sizeBytes);
+    if (size) bits.push(size);
+    if (bits.length) tail = `  ${bits.join(' ')}`;
+  }
+  const src = sourceOf(e);
+  const where = src ? `  (${src})` : '';
+  return `${time}  ${badge.padEnd(12)}  ${msg}${tail}${where}`;
+}
+
+/** Which fields a search term is matched against. */
+export const SEARCH_SCOPES = [
+  { id: 'any', label: 'Any field' },
+  { id: 'url', label: 'URL' },
+  { id: 'text', label: 'Message / body' },
+  { id: 'status', label: 'Status / method' }
+];
+
+function fieldFor(e, scope) {
+  switch (scope) {
+    case 'url': return [e.url, e.pageUrl, e.filename].filter(Boolean).map(String).join('\n');
+    case 'text': return [e.preview, e.message, e.stack, e.requestBodyPreview, e.responseBodyPreview]
+      .filter(Boolean).map(String).join('\n');
+    case 'status': return [e.status, e.statusText, e.method, e.transport, e.category, e.kind]
+      .filter(Boolean).map(String).join('\n');
+    default: return [e.preview, e.message, e.url, e.pageUrl, e.stack, e.requestBodyPreview,
+      e.responseBodyPreview, e.status, e.method, e.transport, e.filename]
+      .filter(Boolean).map(String).join('\n');
+  }
+}
+
+/**
+ * Build a predicate for the current query. Plain text splits on spaces
+ * and requires every token; `/re/` or regexMode uses a RegExp.
+ */
+export function buildQueryMatcher({ query, scope = 'any', regexMode = false }) {
+  const q = String(query || '');
+  if (!q) return () => true;
+  const useRegex = regexMode || (q.startsWith('/') && q.length > 2);
+  if (useRegex) {
+    try {
+      const body = q.startsWith('/') ? q.replace(/^\/(.*)\/?$/, '$1') : q;
+      const re = new RegExp(body, 'i');
+      return (e) => re.test(fieldFor(e, scope));
+    } catch { /* invalid regex -> fall back to plain search */ }
+  }
+  const toks = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return (e) => {
+    const h = fieldFor(e, scope).toLowerCase();
+    return toks.every((t) => h.includes(t));
+  };
 }

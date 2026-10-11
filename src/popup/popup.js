@@ -266,6 +266,8 @@ function detailHtml(e) {
   if (e.message) rows.push(['Message', String(e.message).slice(0, 2000)]);
   if (e.status !== undefined) rows.push(['Status', `${e.status}${e.statusText ? ` ${e.statusText}` : ''}`]);
   if (e.durationMs !== undefined) rows.push(['Duration', `${e.durationMs} ms`]);
+  const size = formatBytes(e.sizeBytes);
+  if (size) rows.push(['Size', size]);
   if (e.filename) rows.push(['Location', `${e.filename}:${e.lineno ?? ''}:${e.colno ?? ''}`]);
   rows.push(['Time', e.isoTime || new Date(e.timestamp).toISOString()]);
   return rows.map(([k, v]) => `<div class="cs-kv"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join('') +

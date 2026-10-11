@@ -415,6 +415,41 @@
   border: 1px dashed var(--warning);
 }
 
+/* ---- text-only (compact) stream ----
+   One dense line per entry for scanning large buffers. The left rail
+   keeps severity scannable without the card chrome. */
+.cs-tline {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-2);
+  border-radius: var(--radius-xs);
+  transition: border-color var(--t-fast) ease, background var(--t-fast) ease;
+}
+.cs-tline:hover { border-color: var(--border-2); background: var(--surface-2); }
+.cs-tline.open { border-color: var(--accent-border); }
+.cs-tline.cat-error { border-left-color: var(--error); }
+.cs-tline.cat-warning { border-left-color: var(--meter-warn); }
+.cs-tline.cat-info { border-left-color: var(--info); }
+.cs-tline.cat-network-sent { border-left-color: var(--accent); }
+.cs-tline.cat-network-received { border-left-color: var(--ok); }
+.cs-tline-hit {
+  display: block; width: 100%;
+  padding: 3px var(--space-4) 3px calc(var(--space-4) + 3px);
+  font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.5;
+  text-align: left; color: var(--text);
+  background: none; border: 0; cursor: pointer;
+}
+.cs-tline.cat-error .cs-tline-hit { color: var(--error); }
+.cs-tline.cat-warning .cs-tline-hit { color: var(--warning); }
+.cs-tline-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.cs-tline .cs-detail {
+  display: none;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px dashed var(--border); background: var(--surface-2);
+}
+.cs-tline.open .cs-detail { display: block; }
+
 /* ---- ignore rules ---- */
 .cs-drawer-row { display: flex; gap: var(--space-3); margin-bottom: var(--space-2); }
 .cs-ignore-row { display: flex; align-items: center; gap: var(--space-2); padding: 7px 0; border-top: 1px solid var(--border); }

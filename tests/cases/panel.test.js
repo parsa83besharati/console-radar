@@ -71,6 +71,30 @@
       .find((r) => r.querySelector('.cs-preview') && r.querySelector('.cs-preview').textContent === preview);
     t(before === after, 'row node is reused across re-render (no rebuild)');
     t(document.querySelectorAll('#list .cs-group').length === 3, `group sections keyed correctly (got ${document.querySelectorAll('#list .cs-group').length})`);
+
+    // scope filter: "api.example.com" must match on URL only
+    document.getElementById('scopeSelect').value = 'url';
+    document.getElementById('scopeSelect').dispatchEvent(new Event('change'));
+    document.getElementById('search').value = 'hello world';
+    document.getElementById('search').dispatchEvent(new Event('input'));
+    await sleep(80);
+    t(document.querySelectorAll('#list .cs-row').length === 0, `url-scope search excludes message-only match (got ${document.querySelectorAll('#list .cs-row').length})`);
+    document.getElementById('search').value = 'api.example.com';
+    document.getElementById('search').dispatchEvent(new Event('input'));
+    await sleep(80);
+    t(document.querySelectorAll('#list .cs-row').length === 2, `url-scope search matches sent+received for that URL (got ${document.querySelectorAll('#list .cs-row').length})`);
+
+    // reset search, then text-only view
+    document.getElementById('search').value = '';
+    document.getElementById('search').dispatchEvent(new Event('input'));
+    document.getElementById('scopeSelect').value = 'any';
+    document.getElementById('scopeSelect').dispatchEvent(new Event('change'));
+    await sleep(80);
+    document.getElementById('textBtn').click();
+    await sleep(80);
+    const tl = document.querySelectorAll('#list .cs-tline');
+    t(tl.length === 4, `text-only view shows all 4 (got ${tl.length})`);
+    t(tl[0] && tl[0].querySelector('.cs-tline-text').textContent.includes('42ms'), 'text line carries method/status/duration');
   } catch (err) {
     out.push('FAIL exception: ' + (err && err.message));
   }
