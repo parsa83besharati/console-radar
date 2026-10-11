@@ -95,6 +95,25 @@
     const tl = document.querySelectorAll('#list .cs-tline');
     t(tl.length === 4, `text-only view shows all 4 (got ${tl.length})`);
     t(tl[0] && tl[0].querySelector('.cs-tline-text').textContent.includes('42ms'), 'text line carries method/status/duration');
+
+    // back-to-panel: openPopup must be attempted BEFORE the tab is torn
+    // down, otherwise Chrome drops the user gesture and nothing happens.
+    document.getElementById('textBtn').click();
+    await sleep(60);
+    const order = [];
+    const realOpen = chrome.action.openPopup;
+    const realGet = chrome.tabs.getCurrent;
+    const realRemove = chrome.tabs.remove;
+    chrome.action.openPopup = async () => { order.push('openPopup'); };
+    chrome.tabs.getCurrent = async () => ({ id: 321 });
+    chrome.tabs.remove = async () => { order.push('remove'); };
+    document.getElementById('popBtn').click();
+    await sleep(80);
+    t(order[0] === 'openPopup', `openPopup called before teardown (got ${JSON.stringify(order)})`);
+    t(order.indexOf('openPopup') < order.indexOf('remove'), 'teardown happens only after the popup request');
+    chrome.action.openPopup = realOpen;
+    chrome.tabs.getCurrent = realGet;
+    chrome.tabs.remove = realRemove;
   } catch (err) {
     out.push('FAIL exception: ' + (err && err.message));
   }

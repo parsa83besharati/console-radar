@@ -1328,20 +1328,43 @@ $('sideToggle').addEventListener('click', async () => {
 $('snapBtn').addEventListener('click', () => $('snapDrawer').classList.toggle('show'));
 $('popBtn').addEventListener('click', async () => {
   if (state.standalone) {
-    let closed = false;
-    try {
-      const tab = await chrome.tabs.getCurrent();
-      if (tab && tab.id != null) {
-        closed = true;
-        chrome.tabs.remove(tab.id).catch(() => {});
-      }
-    } catch { /* ignore */ }
+    // Returning from full-height view to the toolbar popup.
+    // chrome.action.openPopup() only honours a live user gesture, so it
+    // must run BEFORE we tear this tab down — closing first (the old
+    // order) silently killed the gesture and the popup never appeared.
+    let opened = false;
     try {
       if (chrome.action && typeof chrome.action.openPopup === 'function') {
         await chrome.action.openPopup();
+        opened = true;
       }
-    } catch { /* popup not available in this context */ }
-    if (!closed) { try { window.close(); } catch { /* ignore */ } }
+    } catch { /* not permitted in this context */ }
+
+    if (opened) {
+      try {
+        const tab = await chrome.tabs.getCurrent();
+        if (tab && tab.id != null) chrome.tabs.remove(tab.id).catch(() => {});
+      } catch { /* ignore */ }
+      return;
+    }
+
+    // Fallback: hand the user back to the tab they were debugging.
+    // Better than dumping them on the new tab page.
+    let done = false;
+    if (state.tabId != null) {
+      try {
+        await chrome.tabs.update(state.tabId, { active: true });
+        done = true;
+      } catch { /* ignore */ }
+    }
+    if (done) {
+      try {
+        const tab = await chrome.tabs.getCurrent();
+        if (tab && tab.id != null) chrome.tabs.remove(tab.id).catch(() => {});
+      } catch { /* ignore */ }
+    } else {
+      try { window.close(); } catch { /* ignore */ }
+    }
     return;
   }
   if (state.tabId == null) return;
