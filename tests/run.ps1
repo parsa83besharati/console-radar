@@ -96,6 +96,25 @@ $syn = Join-Path $dir '.syn-dom.html'
 Set-Content -Path $syn -Value $body
 Run-Case 'dom' $syn '' 8000
 
+# --- rendered UI audit (overflow / focus / hit targets / a11y) ---
+$h = Get-Content -Raw (Join-Path $dir 'src\panel\panel.html')
+$h = $h -replace '<script src="panel.js" type="module"></script>', '<script src="tests/mock-chrome.js"></script><script src="panel.js" type="module"></script>'
+$h = $h -replace '</body>', '<script src="../../tests/cases/audit.test.js"></script></body>'
+$syn = Join-Path $dir 'src\panel\.syn-audit.html'
+Set-Content -Path $syn -Value $h
+Run-Case 'audit' $syn '?tab=123' 60000
+Remove-Item $syn -Force -ErrorAction SilentlyContinue
+
+# --- contrast audit (isolated, one theme at a time) ---
+$body = '<!DOCTYPE html><html><head><meta charset="utf-8" />'
+$body += '<link rel="stylesheet" href="assets/styles/tokens.css" />'
+$body += '<link rel="stylesheet" href="assets/styles/base.css" />'
+$body += '</head><body><script src="tests/cases/contrast.test.js"></script></body></html>'
+$syn = Join-Path $dir '.syn-contrast.html'
+Set-Content -Path $syn -Value $body
+Run-Case 'contrast' $syn '' 10000
+Remove-Item $syn -Force -ErrorAction SilentlyContinue
+
 # cleanup temp wrappers
 Remove-Item (Join-Path $dir 'src\panel\.syn-panel.html'), (Join-Path $dir 'src\popup\.syn-popup.html'), (Join-Path $dir 'src\options\.syn-options.html'), (Join-Path $dir 'src\background\.syn-background.html'), (Join-Path $dir '.syn-imports.html'), (Join-Path $dir '.syn-har.html'), (Join-Path $dir '.syn-dom.html') -Force -ErrorAction SilentlyContinue
 

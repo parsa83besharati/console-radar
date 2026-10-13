@@ -61,7 +61,7 @@
 .cs-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 6px; }
 
 /* ---- lists ---- */
-.cs-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-5) 0; }
+.cs-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-5) 0; container-type: inline-size; container-name: cslist; }
 .cs-empty {
   padding: 20px var(--space-5); text-align: center;
   font-size: var(--fs-md); color: var(--text-2);
@@ -151,8 +151,6 @@
 
 /* the action cluster wraps internally instead of pushing the card wider */
 .cs-cell-act .cs-row-actions { flex-wrap: wrap; justify-content: flex-end; row-gap: var(--space-1); }
-
-.cs-list { container-type: inline-size; container-name: cslist; }
 
 /* Give the actions their own row only when the pane is genuinely tiny.
    The card already wraps by itself, so this is a last-resort tidy-up —
@@ -513,11 +511,13 @@
 }
 .cs-dash-row:hover { background: var(--surface-2); }
 .cs-dash-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex-shrink: 0; }
-.cs-dash-dot.active { background: var(--ok); }
+/* markup uses .on (see renderDashboard) — was styled as .active, so the
+   "monitoring on" dot never highlighted */
+.cs-dash-dot.on { background: var(--ok); box-shadow: 0 0 0 2px var(--ok-bg); }
+.cs-dash-dot:not(.on) { background: var(--text-3); }
 .cs-dash-info { flex: 1; min-width: 0; }
 .cs-dash-title { font-size: var(--fs-md); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cs-dash-url { font-family: var(--mono); font-size: var(--fs-xs); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cs-dash-counts { display: flex; gap: var(--space-2); flex-shrink: 0; }
 
 /* ---- options textarea ---- */
 .cs-textarea {
